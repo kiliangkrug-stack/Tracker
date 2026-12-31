@@ -7,6 +7,7 @@ const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
 const dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c,12)};
 const add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
 const today=()=>iso(new Date());
+const addDay=add;
 const df=(s,o)=>dt(s).toLocaleDateString('de-DE',o);
 const nf=(v,d=1)=>v.toLocaleString('de-DE',{maximumFractionDigits:d});
 const auto=v=>nf(v,v>=100?0:v>=10?1:2);
@@ -50,7 +51,7 @@ const fname=c=>own(c)?.name||FMAP[c]?.[1]||'Unbekanntes Lebensmittel';
 function fval(c,code){const o=own(c);if(o)return o.n[code]??null;const r=FMAP[c],i=CI[code];if(!r||i===undefined)return null;const v=r[i];return v===null?null:v*(NM[code][3]||1)}
 function nutri(entries,code){let v=0,known=0;for(const e of entries){const x=fval(e.c,code);if(x!==null){v+=x*e.g/100;known++}}return{v:known?v:null,inc:known<entries.length}}
 const SYN={haferflocken:'hafer flocken',ei:'huehnerei',eier:'huehnerei',huhn:'haehnchen',pommes:'pommes frites',kuhmilch:'milch pasteurisiert',nudeln:'teigwaren',pasta:'teigwaren',spaghetti:'teigwaren',hafermilch:'haferdrink',sojamilch:'sojadrink',mandelmilch:'mandeldrink'};
-function search(q){q=norm(q.trim());if(q.length<2)return[];
+function search(q){q=norm(q.trim()).replace(/brokk?oli|brocoli/g,'broccoli');if(q.length<2)return[];
  const run=q=>{const t=q.split(/[\s,]+/).filter(Boolean),out=[];
  for(const f of [...S.foods.filter(f=>!f.hidden).map(f=>({c:f.id,name:f.name,k:norm(f.name),own:1})),...(FOODS||[])]){
   if(!t.every(x=>f.k.includes(x)))continue;const w=f.k.split(/[^a-z0-9]+/),main=f.k.split(/ (?:mit|aus|in|im|auf|und)\b|\(/)[0];let s=f.k.length+(f.own?-200:0);if(!t.some(x=>/[a-z]/.test(x)&&main.includes(x)))s+=100;
@@ -127,6 +128,95 @@ const PAGES=[{t:'Makros und Wasser'},{t:'Mineralstoffe',col:'#f3a552',c:['CA','M
 let wp=0,wsel=null,wseg=[];
 function segs(pg,tot){return pg.c.map(c=>{let t,n,u,sh,g;if(c==='EPADHA'){const a=tot('F20:5CN3'),b=tot('F22:6CN3');t={v:a.v===null&&b.v===null?null:((a.v||0)+(b.v||0))*1000,inc:a.inc||b.inc};n='Omega-3 (EPA + DHA)';u='mg';sh='Ω-3';g=250}else{t=tot(c);n=NM[c][1];u=NM[c][2];[sh,g]=REF[c]}
  return{n,u,sh,g,v:t.v,inc:t.inc,max:c===MAXREF,r:t.v===null?null:t.v/g}})}
+
+/* ---------- Vorschläge: [Code, Name, Gramm, Portion, v vegan | e vegetarisch | t Fisch oder Fleisch] ----------
+   Bewusst ohne Leber (sehr viel Vitamin A) und Grapefruit (Wechselwirkung mit Medikamenten). */
+const SUG=`T410072|Lachs, gegrillt|125|1 Filet|t
+T107172|Makrele, gegrillt|125|1 Filet|t
+T420172|Forelle, gegrillt|125|1 Filet|t
+T105172|Sardinen, gegrillt|100|1 kleine Portion|t
+T204172|Kabeljau, gegrillt|150|1 Filet|t
+T207172|Seelachs, gegrillt|150|1 Filet|t
+T121172|Thunfisch, gegrillt|125|1 Steak|t
+T753132|Garnelen, gekocht|100|1 kleine Portion|t
+T792132|Miesmuscheln, gekocht|100|1 kleine Portion|t
+V416172|Hähnchenbrustfilet, gegrillt|150|1 Filet|t
+V486172|Putenbrust, gegrillt|150|1 Schnitzel|t
+U216172|Rinderfiletsteak, gegrillt|150|1 Steak|t
+E111132|Eier, gekocht|120|2 Stück|e
+M713100|Magerquark|250|1 Becher|e
+M710100|Skyr|200|1 Schale|e
+M711100|Körniger Frischkäse, mager|200|1 Becher|e
+M141300|Naturjoghurt|200|1 Schale|e
+M130200|Kefir, fettarm|250|1 Glas|e
+M111200|Milch, 1,5 % Fett|250|1 Glas|e
+M304600|Emmentaler|40|2 Scheiben|e
+M402400|Gouda, 30 % Fett i. Tr.|40|2 Scheiben|e
+M012200|Feta|50|1 Stück|e
+H861000|Tofu|150|1 Portion|v
+H730132|Linsen, gekocht|200|1 Teller|v
+G770432|Kichererbsen, gekocht|150|1 Portion|v
+H742132|Kidneybohnen, gekocht|150|1 Portion|v
+G760132|Grüne Erbsen, gekocht|150|1 Portion|v
+C133000|Haferflocken|60|1 Schale|v
+B101000|Vollkornbrot|100|2 Scheiben|v
+C351032|Vollkornreis, gekocht|180|1 Portion|v
+C118032|Quinoa, gekocht|180|1 Portion|v
+C334032|Hirse, gekocht|180|1 Portion|v
+E500032|Vollkornnudeln, gekocht|200|1 Teller|v
+K120134|Kartoffeln, gekocht|250|3 Stück|v
+K420132|Süßkartoffel, gekocht|200|1 Portion|v
+C114000|Weizenkeime|15|2 Esslöffel|v
+F503100|Banane|120|1 Stück|v
+F110100|Apfel|150|1 Stück|v
+F603100|Orange|150|1 Stück|v
+F606100|Mandarinen|120|2 Stück|v
+F514100|Kiwis|150|2 Stück|v
+F301100|Erdbeeren|150|1 Schale|v
+F304100|Heidelbeeren|125|1 Schale|v
+F302100|Himbeeren|125|1 Schale|v
+F516100|Mango|150|1/2 Stück|v
+F502100|Avocado|80|1/2 Stück|v
+F201400|Getrocknete Aprikosen|30|4 Stück|v
+F504400|Datteln|30|4 Stück|v
+G312132|Brokkoli, gekocht|200|1 Portion|v
+G210132|Spinat, gekocht|150|1 Portion|v
+G322132|Grünkohl, gekocht|150|1 Portion|v
+G332132|Rosenkohl, gekocht|150|1 Portion|v
+G311132|Blumenkohl, gekocht|200|1 Portion|v
+G543100|Rote Paprika, roh|150|1 Stück|v
+G620100|Karotten, roh|120|2 Stück|v
+G561100|Tomaten|150|2 Stück|v
+G104100|Feldsalat|60|1 Schale|v
+G130100|Rucola|50|1 Schale|v
+G613132|Rote Bete, gekocht|150|1 Portion|v
+G470152|Lauch, gedünstet|150|1 Portion|v
+K701152|Champignons, gedünstet|150|1 Portion|v
+K713152|Pfifferlinge, gedünstet|120|1 Portion|v
+H120100|Walnüsse|30|1 Handvoll|v
+H210100|Mandeln|30|1 Handvoll|v
+H130100|Haselnüsse|30|1 Handvoll|v
+H170100|Cashewkerne|30|1 Handvoll|v
+H110600|Erdnüsse, geröstet|30|1 Handvoll|v
+H430100|Sonnenblumenkerne|20|2 Esslöffel|v
+H310100|Kürbiskerne|20|2 Esslöffel|v
+H410400|Leinsamen, geschrotet|15|2 Esslöffel|v
+H480100|Chia-Samen|15|1 Esslöffel|v
+H420100|Sesam|10|1 Esslöffel|v
+C660000|Haferdrink|250|1 Glas|v
+H841100|Sojadrink|250|1 Glas|v`.split('\n').map(l=>{const[c,n,g,p,d]=l.split('|');return{c,n,g:+g,p,d}});
+let skip=new Set();
+const nosug=()=>Array.isArray(S.settings.nosug)?S.settings.nosug:[];
+function suggest(tot){// Fluorid zählt nicht mit: über Lebensmittel kaum zu decken.
+ // offene Mengen je Nährstoff, danach nacheinander das Lebensmittel, das am meisten davon deckt
+ const add=(c,k,g)=>k==='EPADHA'?((fval(c,'F20:5CN3')||0)+(fval(c,'F22:6CN3')||0))*10*g:(fval(c,k)||0)*g/100;
+ const T=[...GOALS.map(g=>({k:g.c,n:g.n,g:goal(g),v:tot(g.c).v||0,w:{p:2.5,c:1,f:.5}[g.k]})),...PAGES.slice(1).flatMap(pg=>segs(pg,tot).map((e,i)=>({k:pg.c[i],n:e.n.replace('Omega-3 (EPA + DHA)','Omega-3').replace(/ \(.*/,'').replace('-Fettsäuren',''),g:e.g,v:e.v||0,w:e.max||pg.c[i]==='FD'?0:pg.c[i]==='FAPUN6'?.5:1})))].filter(t=>t.k!=='SE'&&t.k!=='CHOLIN');
+ const miss=T.filter(t=>t.w&&t.v<t.g).sort((a,b)=>a.v/a.g-b.v/b.g),eaten=new Set((day(cur).food||[]).map(f=>f.c)),diet=S.settings.diet,no=nosug(),late=new Set([1,2].flatMap(i=>(day(addDay(cur,-i)).food||[]).map(f=>f.c)));
+ const pool=SUG.filter(f=>FMAP[f.c]&&!eaten.has(f.c)&&!no.includes(f.c)&&!skip.has(f.c)&&(diet==='v'?f.d==='v':diet==='e'?f.d!=='t':true)),out=[],now=T.map(t=>t.v);
+ while(out.length<3){let best=null;for(const f of pool){if(out.some(o=>o.c===f.c))continue;let sc=0;const hit=[];T.forEach((t,i)=>{const a=add(f.c,t.k,f.g);if(t.w){const gain=Math.min(a,Math.max(0,t.g-now[i]))/t.g;sc+=gain*t.w;if(gain>=.05)hit.push({n:t.n,gain:gain*t.w,pc:Math.round(a/t.g*100)})}
+   if(t.k==='FAT'||t.k==='CHO'||t.k===MAXREF)sc-=4*(Math.max(0,now[i]+a-t.g)-Math.max(0,now[i]-t.g))/t.g});if(late.has(f.c)&&sc>0)sc*=.6;if(!best||sc>best.sc)best={...f,sc,hit}}
+  if(!best||best.sc<.15||!best.hit.length)break;best.hit=best.hit.sort((a,b)=>b.gain-a.gain).slice(0,3);out.push(best);T.forEach((t,i)=>now[i]+=add(best.c,t.k,best.g))}
+ return{out,miss,rest:pool.length}}
 
 /* ---------- Bodybuilder ----------
    Steigerung = an einem Tag mehr Gewicht als je zuvor bei dieser Übung oder mehr Wiederholungen mit einem schon benutzten Gewicht.
@@ -213,6 +303,7 @@ essen(){if(FOODS===null)return head('Ernährung')+'<p class="mut">Lebensmittel w
  +`<input type="search" id="q" placeholder="Lebensmittel suchen" aria-label="Lebensmittel suchen" autocomplete="off" value="${esc(q)}"><div id="res" class="card" style="margin-top:8px" ${typing()?'':'hidden'}>${typing()?V._res():''}</div>
  ${V._watch(tot)}
  <div class="card macro">${[['kcal',nf(tot('ENERCC').v||0,0),tot('ENERCC').inc,'','transparent'],...need(tot).map(x=>[x.k==='c'?'Kohlenh.':x.n,x.t,x.inc,'von '+x.gt,x.col])].map(x=>`<div style="border-top:3px solid ${x[4]}"><b class="num">${x[1]}${x[2]?'*':''}</b><span>${x[0]}</span><span>${x[3]}</span></div>`).join('')}</div>
+ ${V._sug(tot)}
  <details class="card" style="padding:4px 16px"><summary>Tagesziele anpassen</summary>${GOALS.map(g=>`<label><span>${g.n} (g)</span><input inputmode="decimal" autocomplete="off" data-c="goal" data-k="${g.k}" value="${nf(goal(g)).replace(/\./g,'')}"></label>`).join('')}<p class="mut">Voreingestellt sind die EU-Referenzwerte für einen durchschnittlichen Erwachsenen (2.000 kcal). Dein Bedarf kann anders sein. Das Wasserziel ist 3 Liter.</p></details>
  <div class="card" id="rec" ${typing()?'hidden':''}>${typing()?'':V._res()}</div>
  <h2>Gegessen</h2><div class="card">${f.map(e=>`<div class="li"><button class="li" style="border:0" data-a="edit" data-id="${e.id}"><span class="g">${esc(fname(e.c))}<br><span class="mut">${nf(e.g)} g</span></span><span class="num">${fval(e.c,'ENERCC')===null?'– ':nf(fval(e.c,'ENERCC')*e.g/100,0)} kcal</span></button><button class="x" data-a="fdel" data-id="${e.id}" aria-label="${esc(fname(e.c))} löschen">✕</button></div>`).join('')||'<span class="mut">Noch nichts eingetragen.</span>'}</div>
@@ -221,6 +312,11 @@ _res(){const li=(c,n,o)=>`<button class="li" data-a="pick" data-c="${esc(c)}"><s
  const nw='<button class="wide" data-a="newfood">Eigenes Lebensmittel anlegen</button>';
  if(q.trim().length<2){const rec=[...new Set(Object.keys(S.days).sort().reverse().slice(0,30).flatMap(d=>[...(S.days[d].food||[])].reverse().map(e=>e.c)))].filter(c=>(FMAP[c]||own(c))&&!own(c)?.hidden).slice(0,6);return(rec.length?'<div class="mut">Zuletzt gegessen</div>'+rec.map(c=>li(c,fname(c),own(c))).join(''):'<div class="mut">Gib mindestens zwei Buchstaben ein.</div>')+nw}
  const r=search(q);return(r.length?r.map(f=>li(f.c,f.name,f.own)).join(''):'<div class="mut">Nichts gefunden.</div>')+nw},
+_sug(tot){if(!FOODS||cur!==today())return'';const{out,miss}=suggest(tot),no=nosug(),any=(day(cur).food||[]).length,dt=S.settings.diet||'a';
+ return`<div class="card" id="sug"><h3>Als Nächstes für dich</h3><div class="mut" style="margin-bottom:10px">${!any?'Heute ist noch alles offen. Damit kommst du am weitesten:':out.length?'Dir fehlt noch am meisten: '+esc(miss.slice(0,3).map(m=>m.n).join(', ')):skip.size?'Keine weiteren Vorschläge.':'Stark! Mit einem einzelnen Lebensmittel lässt sich heute kaum noch etwas verbessern.'}</div>
+ ${out.map(f=>`<div class="li"><button class="li" style="border:0" data-a="sugadd" data-c="${f.c}" data-g="${f.g}"><span class="g"><b>${esc(f.n)}</b> <span class="mut" style="white-space:nowrap">${f.p} · ${f.g} g</span><br><span class="mut">${f.hit.map(h=>`<span style="white-space:nowrap"><span class="ok">${h.pc>100?'über 100':'+'+h.pc} %</span> ${esc(h.n)}</span>`).join(' · ')}</span></span></button><button class="x" data-a="sugno" data-c="${f.c}" aria-label="${esc(f.n)} nicht mehr vorschlagen">✕</button></div>`).join('')}
+ ${out.length||skip.size?`<button class="wide" data-a="sugmore">${out.length?'Andere Vorschläge':'Von vorn beginnen'}</button>`:''}
+ <details><summary>Vorschläge anpassen</summary><label><span>Ernährungsweise</span><select data-c="diet">${[['a','Alles'],['e','Vegetarisch'],['v','Vegan']].map(([k,n])=>`<option value="${k}" ${dt===k?'selected':''}>${n}</option>`).join('')}</select></label><p class="mut">Mit ✕ schlägt dir die App ein Lebensmittel nicht mehr vor, zum Beispiel weil du es nicht magst oder nicht verträgst.</p>${no.map(c=>{const f=SUG.find(x=>x.c===c);return f?`<div class="li"><span class="g">${esc(f.n)}</span><button data-a="sugyes" data-c="${f.c}">Wieder zulassen</button></div>`:''}).join('')}</details></div>`},
 _shell(inner,label){const P=polar;return`<svg class="watch" viewBox="0 0 300 300" role="img" aria-label="${esc(label)}">
  <path d="M92 0h116l12 60H80zM80 240h140l-12 60H92z" fill="#b5441f"/><path d="M104 0h92l4 40H100zM100 260h100l-4 40h-92z" fill="#cf5428"/>
  <rect x="268" y="92" width="18" height="26" rx="6" fill="#b5441f"/><rect x="272" y="136" width="18" height="28" rx="6" fill="#4a4d55"/><rect x="268" y="182" width="18" height="26" rx="6" fill="#b5441f"/>
@@ -236,7 +332,7 @@ _watch(tot){const x=need(tot);wseg=PAGES.map(g=>g.c?segs(g,tot):null);
 _center(p){const l=wseg[p],T=(y,t,z,o='')=>`<text x="150" y="${y}" font-size="${z}" fill="#eef2ff" ${o}>${esc(t)}</text>`,mut='style="fill:var(--mut)"';if(wsel?.p===p){const e=l[wsel.i],n=e.n.replace(/ \(.*/,''),k=e.n==='Omega-3 (EPA + DHA)'?'EPA + DHA':n;
   return T(133,k,k.length>12?10.5:13,'font-weight="600"')+T(156,e.r===null?'–':Math.round(e.r*100)+' %',21,'font-weight="700"')+T(172,e.r===null?'keine Daten':auto(e.v)+(e.inc?'*':'')+' '+e.u,11)+T(186,(e.max?'max. ':'von ')+auto(e.g)+' '+e.u,11,mut)}
  const y=l.filter(e=>!e.max),d=y.filter(e=>e.r!==null&&e.r>=1).length;return T(151,`${d} von ${y.length}`,20,'font-weight="700"')+T(168,'erreicht',12,mut)},
-_amount(){const c=decodeURIComponent(route[2]),e=(day(cur).food||[]).find(x=>x.id===route[3]);return head('Menge','essen')+`<form class="card" data-f="amt" data-c="${esc(c)}" data-id="${esc(route[3]||'')}"><h3>${esc(fname(c))}</h3><p class="mut">${dlabel(cur)}</p><label><span>Menge in Gramm</span><input name="g" inputmode="decimal" autocomplete="off" value="${e?nf(e.g).replace(/\./g,''):''}"></label><button class="p wide">${e?'Ändern':'Eintragen'}</button></form>
+_amount(){const c=decodeURIComponent(route[2]),e=(day(cur).food||[]).find(x=>x.id===route[3]);return head('Menge','essen')+`<form class="card" data-f="amt" data-c="${esc(c)}" data-id="${esc(route[3]||'')}"><h3>${esc(fname(c))}</h3><p class="mut">${dlabel(cur)}</p><label><span>Menge in Gramm</span><input name="g" inputmode="decimal" autocomplete="off" value="${e?nf(e.g).replace(/\./g,''):/^\d{1,3}$/.test(route[4]||'')?route[4]:''}"></label><button class="p wide">${e?'Ändern':'Eintragen'}</button></form>
  <div class="card"><h3>Pro 100 g</h3>${[KCAL,...GROUPS[0][1].slice(0,4)].map(n=>`<div class="li"><span class="g">${n[1]}</span><span class="num">${fval(c,n[0])===null?'keine Daten':auto(fval(c,n[0]))+' '+n[2]}</span></div>`).join('')}</div>${own(c)?`<button class="wide" data-a="ownedit" data-c="${esc(c)}">Nährwerte bearbeiten</button><button class="wide" data-a="owndel" data-c="${esc(c)}">Aus der Suche entfernen</button>`:''}`},
 _newfood(){const o=own(route[2]),i=n=>`<label><span>${n[1]} (${n[2]})</span><input name="${n[0]}" inputmode="decimal" autocomplete="off" value="${o&&o.n[n[0]]!=null?nf(o.n[n[0]],4).replace(/\./g,''):''}"></label>`;
  return head(o?'Bearbeiten':'Eigenes Lebensmittel','essen')+`<form data-f="food" data-id="${esc(o?.id||'')}"><div class="card"><label><span>Name</span><input name="name" maxlength="80" autocomplete="off" value="${esc(o?.name||q)}"></label><p class="mut">Alle Werte pro 100 g, wie auf der Packung. Was du nicht weißt, lässt du leer.</p>${[KCAL,...GROUPS[0][1].slice(0,4)].map(i).join('')}</div><div class="card">${[['Wasser',[GROUPS[0][1][4]]],...GROUPS.slice(1)].map(g=>`<details><summary>${g[0]}</summary>${g[1].map(i).join('')}</details>`).join('')}</div><button class="p wide">Speichern</button></form>`},
@@ -289,12 +385,16 @@ function ics(){const t=S.settings.remind.replace(':',''),n=new Date(),stamp=n.to
 
 /* ---------- Aktionen ---------- */
 const ACT={
-go:b=>go(b.r),open:b=>{cur=today();wp=0;wsel=null;wt=null;q='';moneyY=+cur.slice(0,4);go(b.r)},
+go:b=>go(b.r),open:b=>{cur=today();skip.clear();wp=0;wsel=null;wt=null;q='';moneyY=+cur.slice(0,4);go(b.r)},
 day:b=>{const n=add(cur,+b.n);if(n<=today()){cur=n;wt=null;render()}},
 moneyY:b=>{moneyY+=+b.n;render()},wk:b=>{wk=add(wk,7*b.n);if(wk>today())wk=today();render()},
 ap:b=>{const[s,e]=range(A.p,A.d);A.d=+b.n<0?add(s,-1):add(e,1);if(A.d>today())A.d=today();render(true)},
 per:b=>{A.p=b.p;render(true)},mode:b=>{A.mode=b.v;render(true)},drill:b=>{A.p=b.p;A.d=b.p==='monat'&&range('monat',b.d)[1]>today()?today():b.d;render()},
 stat:b=>{A.m=b.m;A.d=b.d||cur;A.p=b.m==='geld'?'jahr':'woche';go('stat')},
+sugadd:b=>go(`essen/menge/${b.c}//${b.g}`),
+sugmore:()=>{const l=[...app.querySelectorAll('[data-a=sugadd]')].map(x=>x.dataset.c);if(l.length)l.forEach(c=>skip.add(c));else skip.clear();render(true)},
+sugno:b=>{S.settings.nosug=[...new Set([...nosug(),b.c])];re();toast('Wird nicht mehr vorgeschlagen.')},
+sugyes:b=>{S.settings.nosug=nosug().filter(c=>c!==b.c);re()},
 wgo:b=>{const w=$('#wsw'),n=(wp+ +b.n+PAGES.length)%PAGES.length;w.scrollTo({left:n*w.clientWidth,behavior:'smooth'})},
 seg:b=>{const p=+b.p,i=+b.i,o=wsel?.p;wsel=wsel?.p===p&&wsel.i===i?null:{p,i};for(const k of new Set([o,p]))if(k)$('#wc'+k).innerHTML=V._center(k)},
 pt:b=>{const p=chartPts[b.i];$('#read').textContent=p.l+': '+(p.v===null?'kein Eintrag':metrics().get(A.m).f(p.v))},
@@ -319,6 +419,7 @@ app.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!c)ret
  if(c==='remind'){if(t.value){S.settings.remind=t.value;save()}}
  else if(c==='bed'||c==='wake'){const x=mday(cur),s=x.sleep||(x.sleep={});if(t.value)s[c]=t.value;else delete s[c];save();$('#dur').innerHTML=V._dur(s)}
  else if(c==='goal'){const v=num(t.value);if(!(v>0)){t.value=nf(goal(GOALS.find(g=>g.k===t.dataset.k))).replace(/\./g,'');return toast('Bitte eine Zahl über 0 eingeben.')}(S.settings.goals||(S.settings.goals={}))[t.dataset.k]=v;re()}
+ else if(c==='diet'){S.settings.diet=t.value;skip.clear();re()}
  else if(c==='metric'){A.m=t.value;render(true)}
  else if(c==='money'){const v=num(t.value,true);if(!t.value.trim())delete S.money[t.dataset.k];else if(isNaN(v))return toast('Bitte einen Betrag eingeben, z. B. 1.250,50');else S.money[t.dataset.k]=v;save();if(S.money[t.dataset.k]!==undefined)t.value=v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});$('#moneysum').textContent=sum(Object.entries(S.money).filter(([k])=>k.startsWith(moneyY+'-')).map(x=>x[1])).toLocaleString('de-DE',{style:'currency',currency:'EUR'})}
  else if(c==='restore'&&t.files[0]){let n;try{n=JSON.parse(await t.files[0].text())}catch{}t.value='';if(!valid(n))return toast('Das ist keine gültige Sicherung.');if(!confirm(`Sicherung mit ${Object.keys(n.days).length} Tagen einspielen? Alle aktuellen Einträge werden ersetzt.`))return;S=n;broken=false;save();go('home');toast('Sicherung eingespielt.')}});
