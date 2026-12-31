@@ -102,6 +102,17 @@ function chart(pts,m){chartPts=pts;const W=340,H=190,L=4,R=4,T=14,B=22,vs=pts.ma
  const step=pts.length>12?5:1;pts.forEach((p,i)=>{if(i%step===0)o+=`<text x="${cx(i)}" y="${H-6}" text-anchor="middle">${esc(p.s)}</text>`;o+=`<rect data-a="pt" data-i="${i}" x="${L+w*i}" y="0" width="${w}" height="${H}" fill="transparent"/>`});
  return`<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Diagramm: ${esc(m.n)}. Alle Werte stehen in der Liste darunter.">${o}</svg><p class="mut" id="read">Tippe ins Diagramm, um einen Wert abzulesen.</p>`}
 
+/* ---------- Tagesbedarf für die Uhr (a = Startwinkel des Viertels) ---------- */
+const GOALS=[
+{k:'p',c:'PROT625',n:'Eiweiß',d:50,col:'#ee5a48',a:270,x:110,y:101,ic:'<path d="M-17 8C-14-14-9-14-9 0S-4 14-1 0 5-14 6 0 11 12 17-8"/>'},
+{k:'c',c:'CHO',n:'Kohlenhydrate',d:260,col:'#e8d33f',a:0,x:190,y:101,ic:'<path d="M-8-1l7 4v8l-7 4-7-4V3zM8-1l7 4v8l-7 4-7-4V3zM0-15l7 4v8L0 1l-7-4v-8zM7-11l6-4"/>'},
+{k:'f',c:'FAT',n:'Fett',d:70,col:'#62dc62',a:180,x:110,y:180,ic:'<path fill="currentColor" d="M-6-13c5 7 8 11 8 16a8 8 0 0 1-16 0c0-5 3-9 8-16zM10-14c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8zM10 2c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/>'}];
+const goal=g=>{const v=S.settings.goals?.[g.k];return typeof v==='number'&&v>0?v:g.d};
+const typing=()=>q.trim().length>=2;
+function need(tot){const o=GOALS.map(g=>{const t=tot(g.c),v=t.v||0;return{...g,inc:t.inc,r:v/goal(g),t:nf(v,0),gt:nf(goal(g),0)+' g'}}),w=water(cur);
+ o.push({n:'Wasser',col:'#6cc4ea',a:90,x:190,y:180,ic:'<path d="M-10-14h20l-3 28H-7zM-9-4c4-3 6 2 9 0s5-2 9 0"/>',r:w/3000,t:nf(w/1000,2),gt:'3 l'});
+ return o.map(e=>({...e,ic:e.ic.replace('currentColor',e.col),pc:Math.round(e.r*100)}))}
+
 /* ---------- Ansichten ---------- */
 let route=['home'],cur=today(),seen=today(),wt=null,A={m:'gym.n',p:'woche',d:today(),mode:'sum'},wk=today(),q='',moneyY=new Date().getFullYear();
 const IC={sport:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',schlaf:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',geld:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 15h2"/>',pille:'<rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/>',essen:'<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3V7c0-2 1.500-4 3-4z"/>',wasser:'<path d="M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3z"/>',kreatin:'<path d="M7 3h10v4H7zM6 7h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9.500 14h5"/>',lesen:'<path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>'};
@@ -151,16 +162,28 @@ sport(){const last=[...S.workouts].filter(w=>w.sets.length).sort((a,b)=>a.date<b
 
 essen(){if(FOODS===null)return head('Ernährung')+'<p class="mut">Lebensmittel werden geladen …</p>';
  if(route[1]==='neu')return V._newfood();if(route[1]==='menge')return V._amount();
- const f=day(cur).food||[],tot=c=>nutri(f,c),mac=[KCAL,NM.PROT625,NM.CHO,NM.FAT];
+ const f=day(cur).food||[],tot=c=>nutri(f,c);
  return head('Ernährung')+dayp()+(FOODS===false?'<div class="card warn">Die Lebensmittelliste konnte nicht geladen werden. Öffne die App einmal mit Internet neu.</div>':'')
- +`<div class="card macro">${mac.map(n=>{const r=tot(n[0]);return`<div><b class="num">${nf(r.v||0,0)}${r.inc?'*':''}</b><span>${n[1]==='Kalorien'?'kcal':n[1]==='Kohlenhydrate'?'g Kohlenh.':'g '+n[1]}</span></div>`}).join('')}</div>
- <input type="search" id="q" placeholder="Lebensmittel suchen" aria-label="Lebensmittel suchen" autocomplete="off" value="${esc(q)}"><div id="res" class="card" style="margin-top:8px">${V._res()}</div>
+ +`<input type="search" id="q" placeholder="Lebensmittel suchen" aria-label="Lebensmittel suchen" autocomplete="off" value="${esc(q)}"><div id="res" class="card" style="margin-top:8px" ${typing()?'':'hidden'}>${typing()?V._res():''}</div>
+ ${V._watch(tot)}
+ <div class="card macro">${[['kcal',nf(tot('ENERCC').v||0,0),tot('ENERCC').inc,'','transparent'],...need(tot).map(x=>[x.k==='c'?'Kohlenh.':x.n,x.t,x.inc,'von '+x.gt,x.col])].map(x=>`<div style="border-top:3px solid ${x[4]}"><b class="num">${x[1]}${x[2]?'*':''}</b><span>${x[0]}</span><span>${x[3]}</span></div>`).join('')}</div>
+ <details class="card" style="padding:4px 16px"><summary>Tagesziele anpassen</summary>${GOALS.map(g=>`<label><span>${g.n} (g)</span><input inputmode="decimal" autocomplete="off" data-c="goal" data-k="${g.k}" value="${nf(goal(g)).replace(/\./g,'')}"></label>`).join('')}<p class="mut">Voreingestellt sind die EU-Referenzwerte für einen durchschnittlichen Erwachsenen (2.000 kcal). Dein Bedarf kann anders sein. Das Wasserziel ist 3 Liter.</p></details>
+ <div class="card" id="rec" ${typing()?'hidden':''}>${typing()?'':V._res()}</div>
  <h2>Gegessen</h2><div class="card">${f.map(e=>`<div class="li"><button class="li" style="border:0" data-a="edit" data-id="${e.id}"><span class="g">${esc(fname(e.c))}<br><span class="mut">${nf(e.g)} g</span></span><span class="num">${fval(e.c,'ENERCC')===null?'– ':nf(fval(e.c,'ENERCC')*e.g/100,0)} kcal</span></button><button class="x" data-a="fdel" data-id="${e.id}" aria-label="${esc(fname(e.c))} löschen">✕</button></div>`).join('')||'<span class="mut">Noch nichts eingetragen.</span>'}</div>
  <h2>Alle Nährstoffe</h2><div class="card">${GROUPS.map(g=>`<details><summary>${g[0]}</summary>${g[1].map(n=>{const r=tot(n[0]);return`<div class="li"><span class="g">${n[1]}</span><span class="num ${r.v===null?'mut':''}">${r.v===null?'keine Daten':auto(r.v)+' '+n[2]+(r.inc?'*':'')}</span></div>`}).join('')}</details>`).join('')}<p class="mut">* Unvollständig: Für mindestens ein Lebensmittel fehlt dieser Wert.</p></div>`+stat('n.ENERCC')},
 _res(){const li=(c,n,o)=>`<button class="li" data-a="pick" data-c="${esc(c)}"><span class="g">${esc(n)}${o?' <span class="mut">(eigenes)</span>':''}</span><span class="mut num">${fval(c,'ENERCC')===null?'–':nf(fval(c,'ENERCC'),0)} kcal/100 g</span></button>`;
  const nw='<button class="wide" data-a="newfood">Eigenes Lebensmittel anlegen</button>';
  if(q.trim().length<2){const rec=[...new Set(Object.keys(S.days).sort().reverse().slice(0,30).flatMap(d=>[...(S.days[d].food||[])].reverse().map(e=>e.c)))].filter(c=>(FMAP[c]||own(c))&&!own(c)?.hidden).slice(0,6);return(rec.length?'<div class="mut">Zuletzt gegessen</div>'+rec.map(c=>li(c,fname(c),own(c))).join(''):'<div class="mut">Gib mindestens zwei Buchstaben ein.</div>')+nw}
  const r=search(q);return(r.length?r.map(f=>li(f.c,f.name,f.own)).join(''):'<div class="mut">Nichts gefunden.</div>')+nw},
+_watch(tot){const P=(a,R)=>{const t=a*Math.PI/180;return(150+R*Math.sin(t)).toFixed(1)+' '+(150-R*Math.cos(t)).toFixed(1)},arc=(a,b)=>`M${P(a,99)}A99 99 0 0 1 ${P(b,99)}`,x=need(tot);
+ return`<svg class="watch" viewBox="0 0 300 300" role="img" aria-label="${x.map(e=>`${e.n}: ${e.pc} Prozent vom Tagesziel`).join(', ')}">
+ <path d="M92 0h116l12 60H80zM80 240h140l-12 60H92z" fill="#b5441f"/><path d="M104 0h92l4 40H100zM100 260h100l-4 40h-92z" fill="#cf5428"/>
+ <rect x="268" y="92" width="18" height="26" rx="6" fill="#b5441f"/><rect x="272" y="136" width="18" height="28" rx="6" fill="#4a4d55"/><rect x="268" y="182" width="18" height="26" rx="6" fill="#b5441f"/>
+ <circle cx="150" cy="150" r="132" fill="#25272d"/><circle cx="150" cy="150" r="131" fill="none" stroke="#50545e" stroke-width="3"/>
+ ${[...Array(24)].map((_,i)=>`<path d="M${P(i*15,121)}L${P(i*15,i%6?125:128)}" stroke="#7a7f8b" stroke-width="${i%6?1.5:3}"/>`).join('')}
+ <circle cx="150" cy="150" r="115" fill="#0b0b24" stroke="#000" stroke-width="2"/>
+ ${x.map(e=>`<path d="${arc(e.a+5,e.a+85)}" fill="none" stroke="${e.col}" stroke-opacity=".2" stroke-width="18"/>${e.pc>0?`<path d="${arc(e.a+5,e.a+5+80*Math.min(1,Math.max(.02,e.r)))}" fill="none" stroke="${e.col}" stroke-width="18"/>`:''}<g transform="translate(${e.x} ${e.y})" fill="none" stroke="${e.col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${e.ic}</g><text x="${e.x}" y="${e.y+31}" text-anchor="middle" fill="#eef2ff" font-size="15" font-weight="600">${e.pc} %</text>`).join('')}
+ <path d="M150 38V262M38 150H262" stroke="#c9cbd6" stroke-width="2"/></svg>`},
 _amount(){const c=decodeURIComponent(route[2]),e=(day(cur).food||[]).find(x=>x.id===route[3]);return head('Menge','essen')+`<form class="card" data-f="amt" data-c="${esc(c)}" data-id="${esc(route[3]||'')}"><h3>${esc(fname(c))}</h3><p class="mut">${dlabel(cur)}</p><label><span>Menge in Gramm</span><input name="g" inputmode="decimal" autocomplete="off" value="${e?nf(e.g).replace(/\./g,''):''}"></label><button class="p wide">${e?'Ändern':'Eintragen'}</button></form>
  <div class="card"><h3>Pro 100 g</h3>${[KCAL,...GROUPS[0][1].slice(0,4)].map(n=>`<div class="li"><span class="g">${n[1]}</span><span class="num">${fval(c,n[0])===null?'keine Daten':auto(fval(c,n[0]))+' '+n[2]}</span></div>`).join('')}</div>${own(c)?`<button class="wide" data-a="ownedit" data-c="${esc(c)}">Nährwerte bearbeiten</button><button class="wide" data-a="owndel" data-c="${esc(c)}">Aus der Suche entfernen</button>`:''}`},
 _newfood(){const o=own(route[2]),i=n=>`<label><span>${n[1]} (${n[2]})</span><input name="${n[0]}" inputmode="decimal" autocomplete="off" value="${o&&o.n[n[0]]!=null?nf(o.n[n[0]],4).replace(/\./g,''):''}"></label>`;
@@ -235,10 +258,11 @@ ics:()=>give('tablette.ics','text/calendar',ics(),false),
 backup:async()=>{const old=S.settings.backup;S.settings.backup=today();if(await give(`mein-jahr-${today()}.json`,'application/json',JSON.stringify(S),true)){save();toast('Sicherung erstellt.')}else S.settings.backup=old;render(true)}
 };
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](b.dataset)});
-app.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#res').innerHTML=V._res()}});
+app.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;const t=typing(),a=$('#res'),b=$('#rec');a.hidden=!t;b.hidden=t;a.innerHTML=t?V._res():'';b.innerHTML=t?'':V._res()}});
 app.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!c)return;
  if(c==='remind'){if(t.value){S.settings.remind=t.value;save()}}
  else if(c==='bed'||c==='wake'){const x=mday(cur),s=x.sleep||(x.sleep={});if(t.value)s[c]=t.value;else delete s[c];save();$('#dur').innerHTML=V._dur(s)}
+ else if(c==='goal'){const v=num(t.value);if(!(v>0)){t.value=nf(goal(GOALS.find(g=>g.k===t.dataset.k))).replace(/\./g,'');return toast('Bitte eine Zahl über 0 eingeben.')}(S.settings.goals||(S.settings.goals={}))[t.dataset.k]=v;re()}
  else if(c==='metric'){A.m=t.value;render(true)}
  else if(c==='money'){const v=num(t.value,true);if(!t.value.trim())delete S.money[t.dataset.k];else if(isNaN(v))return toast('Bitte einen Betrag eingeben, z. B. 1.250,50');else S.money[t.dataset.k]=v;save();if(S.money[t.dataset.k]!==undefined)t.value=v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});$('#moneysum').textContent=sum(Object.entries(S.money).filter(([k])=>k.startsWith(moneyY+'-')).map(x=>x[1])).toLocaleString('de-DE',{style:'currency',currency:'EUR'})}
  else if(c==='restore'&&t.files[0]){let n;try{n=JSON.parse(await t.files[0].text())}catch{}t.value='';if(!valid(n))return toast('Das ist keine gültige Sicherung.');if(!confirm(`Sicherung mit ${Object.keys(n.days).length} Tagen einspielen? Alle aktuellen Einträge werden ersetzt.`))return;S=n;broken=false;save();go('home');toast('Sicherung eingespielt.')}});
