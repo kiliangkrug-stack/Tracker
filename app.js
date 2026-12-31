@@ -72,8 +72,9 @@ function kw(d){const x=dt(d);x.setDate(x.getDate()+4-(x.getDay()||7));return Mat
 
 /* ---------- Kennzahlen: agg sum | avg | max ---------- */
 const lv=(k,n)=>['schlaf.'+k,{g:'Schlaf',n,agg:'avg',f:v=>nf(v,1)+' von 5',day:d=>day(d).sleep?.[k]??null}];
-function metrics(){const m=[
+function metrics(){const UP={};for(const g of gains())UP[g.d]=(UP[g.d]||0)+1;const m=[
 ['gym.n',{g:'Sport',n:'Trainings',agg:'sum',f:v=>nf(v,0)+'×',day:d=>trained(d)?1:null}],
+['gym.up',{g:'Sport',n:'Steigerungen',agg:'sum',f:v=>nf(v,0),day:d=>UP[d]||null}],
 ['gym.vol',{g:'Sport',n:'Bewegtes Gewicht',agg:'sum',f:v=>nf(v,0)+' kg',day:d=>trained(d)?sum(wsets(d).map(s=>s.w*s.r)):null}],
 ...S.exercises.map(e=>['ex.'+e.id,{g:'Sport',n:e.name+' (schwerster Satz)',agg:'max',f:v=>nf(v,2)+' kg',day:d=>{const a=wsets(d).filter(s=>s.e===e.id).map(s=>s.w);return a.length?Math.max(...a):null}}]),
 ['schlaf.h',{g:'Schlaf',n:'Schlafdauer',agg:'avg',f:v=>hm(Math.round(v))+' Std.',day:d=>slept(day(d).sleep)}],
@@ -127,6 +128,34 @@ let wp=0,wsel=null,wseg=[];
 function segs(pg,tot){return pg.c.map(c=>{let t,n,u,sh,g;if(c==='EPADHA'){const a=tot('F20:5CN3'),b=tot('F22:6CN3');t={v:a.v===null&&b.v===null?null:((a.v||0)+(b.v||0))*1000,inc:a.inc||b.inc};n='Omega-3 (EPA + DHA)';u='mg';sh='Ω-3';g=250}else{t=tot(c);n=NM[c][1];u=NM[c][2];[sh,g]=REF[c]}
  return{n,u,sh,g,v:t.v,inc:t.inc,max:c===MAXREF,r:t.v===null?null:t.v/g}})}
 
+/* ---------- Bodybuilder ----------
+   Steigerung = an einem Tag mehr Gewicht als je zuvor bei dieser Übung oder mehr Wiederholungen mit einem schon benutzten Gewicht.
+   Zählt je Übung und Tag einmal. Der erste Tag einer Übung ist der Startwert. Alles wird aus den Sätzen berechnet, nichts extra gespeichert. */
+function gains(){const byEx={},out=[];for(const w of [...S.workouts].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0))for(const s of w.sets){const e=byEx[s.e]||(byEx[s.e]={});(e[w.date]||(e[w.date]=[])).push({...s,type:w.type})}
+ for(const id in byEx){const best=new Map();let max=null;for(const d of Object.keys(byEx[id]).sort()){const l=byEx[id][d];if(max!==null){const up=l.filter(s=>s.w>max).sort((a,b)=>b.w-a.w)[0],rep=l.filter(s=>best.has(s.w)&&s.r>best.get(s.w)).sort((a,b)=>b.w-a.w)[0],h=up||rep;if(h)out.push({e:id,d,type:h.type,txt:up?`+${nf(up.w-max,2)} kg`:`+${rep.r-best.get(rep.w)} Wdh. mit ${nf(rep.w,2)} kg`})}
+  for(const s of l){max=Math.max(max??0,s.w);best.set(s.w,Math.max(best.get(s.w)||0,s.r))}}}
+ return out.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)}
+const RANK=[[0,'Frischling'],[5,'Motiviert'],[15,'In Form'],[35,'Athlet'],[70,'Kraftpaket'],[120,'Maschine']];
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let grew=false;
+let ct;function cheer(h){const c=$('#cheer');c.innerHTML=h;c.classList.add('on');clearTimeout(ct);ct=setTimeout(()=>{c.classList.remove('on');c.innerHTML=''},2600)}
+function limb(x1,y1,a,x2,y2,b,m){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L,f=n=>n.toFixed(1),q=.42,mx=x1+dx*q,my=y1+dy*q,c=2*m-(a+b)/2;
+ return`M${f(x1+nx*a)} ${f(y1+ny*a)}Q${f(mx+nx*c)} ${f(my+ny*c)} ${f(x2+nx*b)} ${f(y2+ny*b)}A${f(b)} ${f(b)} 0 0 0 ${f(x2-nx*b)} ${f(y2-ny*b)}Q${f(mx-nx*c)} ${f(my-ny*c)} ${f(x1-nx*a)} ${f(y1-ny*a)}A${f(a)} ${f(a)} 0 0 0 ${f(x1+nx*a)} ${f(y1+ny*a)}Z`}
+function builder(nO,nU){const u=1-Math.exp(-nO/28),l=1-Math.exp(-nU/28),L=(a,b,t)=>a+(b-a)*t,sk='#d9976a',sd='#b8754b',sw=L(25,54,u),ww=L(19,27,u),hx=L(10,19,l),hw=Math.max(ww,hx+L(8,13,l)),k=L(.8,1,(u+l)/2),
+ ex=sw+L(7,17,u),ey=152,hy=194,pl=L(7,17,u),pw=L(5,9,u),st=calm();
+ const leg=`<path d="${limb(hx,200,L(8,16,l),hx+5,248,L(5.5,9,l),L(8.5,19,l))}" fill="${sk}"/><path d="${limb(hx+5,246,L(5.5,9,l),hx+7,290,L(4,5.5,l),L(6.5,13,l))}" fill="${sk}"/><path d="M${hx+4} ${216}q${L(3,8,l)} 12 1 24" fill="none" stroke="${sd}" stroke-width="2" stroke-linecap="round" opacity="${l}"/><path d="M${hx-1} 300v-6a7 7 0 0 1 14-1c6 1 9 3 9 7z" fill="#eef2ff"/><path d="M${hx-1} 300h23" stroke="#7fb0ff" stroke-width="3"/>`;
+ const arm=`<path d="${limb(sw,112,L(7,15,u),ex,ey,L(4.5,8,u),L(6.5,17,u))}" fill="${sk}"/><g><path d="${limb(ex,ey,L(4.5,8,u),ex+2,hy,L(3.5,5.5,u),L(5.5,11,u))}" fill="${sk}"/><circle cx="${ex+2}" cy="${hy+2}" r="${L(5.5,7.5,u)}" fill="${sk}"/><path d="M${ex+2-pl-4} ${hy+3}h${2*pl+8}" stroke="#c9cbd6" stroke-width="4" stroke-linecap="round"/><rect x="${ex+2-pl-pw/2}" y="${hy+3-pl}" width="${pw}" height="${2*pl}" rx="2.5" fill="#50545e"/><rect x="${ex+2+pl-pw/2}" y="${hy+3-pl}" width="${pw}" height="${2*pl}" rx="2.5" fill="#50545e"/><path d="M${ex-3} ${hy+1}h10" stroke="${sd}" stroke-width="5" stroke-linecap="round"/>${st?'':`<animateTransform attributeName="transform" type="rotate" values="0 ${ex} ${ey};-148 ${ex} ${ey};-148 ${ex} ${ey};0 ${ex} ${ey};0 ${ex} ${ey}" keyTimes="0;.36;.5;.88;1" calcMode="spline" keySplines=".4 0 .2 1;0 0 1 1;.4 0 .4 1;0 0 1 1" dur="2.8s" repeatCount="indefinite"/>`}</g><circle cx="${sw-1}" cy="110" r="${L(8,18,u)}" fill="${sk}"/><path d="M${sw-L(6,12,u)} ${110+L(6,14,u)}q${L(5,11,u)} ${L(3,6,u)} ${L(10,22,u)} -2" fill="none" stroke="${sd}" stroke-width="2" stroke-linecap="round" opacity="${.25+.7*u}"/>`;
+ const two=h=>`<g>${h}</g><g transform="scale(-1 1)">${h}</g>`,abs=[146,157,168].map(y=>`M${-L(6,10,u)} ${y}q${L(3,5,u)} 2.500 ${L(5,8.5,u)} 0M${L(6,10,u)} ${y}q${-L(3,5,u)} 2.500 ${-L(5,8.5,u)} 0`).join('');
+ return`<svg class="bb${grew?' grew':''}" viewBox="0 32 300 278" role="img" aria-label="Dein Bodybuilder nach ${nO+nU} Steigerungen"><ellipse cx="150" cy="301" rx="${L(45,82,(u+l)/2)}" ry="6" fill="#000" opacity=".35"/><g transform="translate(150 300) scale(${k.toFixed(3)}) translate(0 -300)">${two(leg)}
+ <path d="M${-hw} 180H${hw}L${hx+L(10,21,l)} 222L${L(2,3,l)} 224L0 208L${-L(2,3,l)} 224L${-hx-L(10,21,l)} 222Z" fill="#cf5428"/><path d="M${-hw} 180H${hw}v7H${-hw}z" fill="#b5441f"/>
+ <g>${st?'':'<animateTransform attributeName="transform" type="translate" values="0 0;0 -1.500;0 0" dur="2.800s" repeatCount="indefinite"/>'}
+ <path d="M${-L(6,10,u)} 74V94L${-sw+4} ${L(104,100,u)}V112H${sw-4}V${L(104,100,u)}L${L(6,10,u)} 94V74Z" fill="${sd}"/>
+ <path d="M${-sw} 104Q0 ${L(94,88,u)} ${sw} 104Q${sw+L(-2,3,u)} ${L(135,132,u)} ${ww} 164L${hw} 183H${-hw}L${-ww} 164Q${-sw-L(-2,3,u)} ${L(135,132,u)} ${-sw} 104Z" fill="${sk}"/>
+ <g fill="none" stroke="${sd}" stroke-width="2.200" stroke-linecap="round"><path d="M0 106V${L(124,132,u)}M0 ${L(124,132,u)}Q${sw*.45} ${L(127,142,u)} ${sw*.78} ${L(118,122,u)}M0 ${L(124,132,u)}Q${-sw*.45} ${L(127,142,u)} ${-sw*.78} ${L(118,122,u)}" opacity="${.35+.6*u}"/><path d="M0 140V176${abs}" opacity="${Math.max(0,u*1.2-.1).toFixed(2)}"/></g>
+ ${two(arm)}
+ <path d="M${-L(6,10,u)} 80h${2*L(6,10,u)}v14q${-L(6,10,u)} 6 ${-2*L(6,10,u)} 0z" fill="${sk}"/><circle cy="62" r="19" fill="${sk}"/><circle cx="-19" cy="64" r="4" fill="${sk}"/><circle cx="19" cy="64" r="4" fill="${sk}"/><path d="M-19 58Q-22 38 0 38T19 58Q10 50 0 51T-19 58Z" fill="#3a2418"/><path d="M-19.500 54Q0 46 19.500 54v6Q0 52-19.500 60Z" fill="#cf5428"/>
+ <circle cx="-7" cy="65" r="2.200" fill="#25150d"/><circle cx="7" cy="65" r="2.200" fill="#25150d"/><path d="M-6 73q6 5 12 0" fill="none" stroke="#25150d" stroke-width="2" stroke-linecap="round"/></g></g>${grew?'<text class="plus" x="236" y="66" text-anchor="middle" font-size="24" font-weight="700" fill="#66d9a3">+1</text>':''}</svg>`}
+
 /* ---------- Ansichten ---------- */
 let route=['home'],cur=today(),seen=today(),wt=null,A={m:'gym.n',p:'woche',d:today(),mode:'sum'},wk=today(),q='',moneyY=new Date().getFullYear();
 const IC={sport:'<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',schlaf:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',geld:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 15h2"/>',pille:'<rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/>',essen:'<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3V7c0-2 1.500-4 3-4z"/>',wasser:'<path d="M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3z"/>',kreatin:'<path d="M7 3h10v4H7zM6 7h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9.500 14h5"/>',lesen:'<path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>'};
@@ -167,12 +196,15 @@ geld(){const now=new Date();let r='';for(let m=11;m>=0;m--){const k=`${moneyY}-$
 
 sport(){const last=[...S.workouts].filter(w=>w.sets.length).sort((a,b)=>a.date<b.date?1:-1)[0];if(!wt)wt=S.workouts.find(w=>w.date===cur&&w.sets.length)?.type||(last?.type==='O'?'U':'O');
  const ses=S.workouts.find(w=>w.date===cur&&w.type===wt),ex=S.exercises.filter(e=>e.day===wt&&(!e.hidden||ses?.sets.some(s=>s.e===e.id)));
- return head('Sport')+dayp()+`<div class="seg"><button data-a="wt" data-t="O" aria-pressed="${wt==='O'}">Oberkörper</button><button data-a="wt" data-t="U" aria-pressed="${wt==='U'}">Unterkörper</button></div>`
+ return head('Sport')+dayp()+V._builder()+`<div class="seg"><button data-a="wt" data-t="O" aria-pressed="${wt==='O'}">Oberkörper</button><button data-a="wt" data-t="U" aria-pressed="${wt==='U'}">Unterkörper</button></div>`
  +ex.map(e=>{const sets=ses?.sets.filter(s=>s.e===e.id)||[],prev=S.workouts.filter(w=>w.date<cur&&w.sets.some(s=>s.e===e.id)).sort((a,b)=>a.date<b.date?1:-1)[0],ps=prev?.sets.filter(s=>s.e===e.id)||[],hint=ps[sets.length]||sets.at(-1)||ps.at(-1);
  return`<div class="card"><div class="row"><h3>${esc(e.name)}</h3><button class="x f0" data-a="exdel" data-id="${e.id}" aria-label="Übung ${esc(e.name)} entfernen">✕</button></div>${ps.length?`<p class="mut">Letztes Mal (${df(prev.date,{day:'numeric',month:'short'})}): ${ps.map(s=>`${nf(s.w,2)} kg × ${s.r}`).join(', ')}</p>`:''}
  ${sets.map((s,i)=>`<div class="li"><span class="g">Satz ${i+1}</span><b class="num">${nf(s.w,2)} kg × ${s.r}</b><button class="x" data-a="setdel" data-id="${s.id}" aria-label="Satz ${i+1} löschen">✕</button></div>`).join('')}
  <form data-f="set" data-id="${e.id}"><div class="row" style="align-items:end"><label><span>Gewicht (kg)</span><input name="w" inputmode="decimal" autocomplete="off" value="${hint?nf(hint.w,2).replace(/\./g,''):''}"></label><label><span>Wiederh.</span><input name="r" inputmode="numeric" autocomplete="off" value="${hint?hint.r:''}"></label><button class="p f0" style="margin-bottom:10px">+ Satz</button></div></form></div>`}).join('')
  +`<form class="card" data-f="ex"><h3>${ex.length?'Übung hinzufügen':'Lege deine erste Übung an'}</h3><div class="row"><input name="n" maxlength="60" placeholder="${wt==='O'?'z. B. Bankdrücken':'z. B. Kniebeugen'}" aria-label="Name der Übung" autocomplete="off"><button class="p f0">Anlegen</button></div></form>`+stat('gym.n')},
+
+_builder(){const g=gains(),n=g.length,o=g.filter(x=>x.type==='O').length,i=RANK.findLastIndex?RANK.findLastIndex(x=>n>=x[0]):RANK.filter(x=>n>=x[0]).length-1,nx=RANK[i+1],la=g.at(-1),h=builder(o,n-o);
+ return`<div class="card bbc">${h}<h3>${RANK[i][1]}</h3><div>${n} ${n===1?'Steigerung':'Steigerungen'}${nx?` <span class="mut">· noch ${nx[0]-n} bis „${nx[1]}“</span>`:''}</div><div class="mut">Oberkörper ${o} · Unterkörper ${n-o}</div>${la?`<div class="mut">Zuletzt: ${esc(S.exercises.find(e=>e.id===la.e)?.name||'Übung')} ${la.txt}</div>`:'<div class="mut">Dein erstes Training einer Übung ist der Startwert. Danach wächst er mit jeder Steigerung: mehr Gewicht oder mehr Wiederholungen.</div>'}</div>`},
 
 essen(){if(FOODS===null)return head('Ernährung')+'<p class="mut">Lebensmittel werden geladen …</p>';
  if(route[1]==='neu')return V._newfood();if(route[1]==='menge')return V._amount();
@@ -292,7 +324,7 @@ app.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!c)ret
  else if(c==='restore'&&t.files[0]){let n;try{n=JSON.parse(await t.files[0].text())}catch{}t.value='';if(!valid(n))return toast('Das ist keine gültige Sicherung.');if(!confirm(`Sicherung mit ${Object.keys(n.days).length} Tagen einspielen? Alle aktuellen Einträge werden ersetzt.`))return;S=n;broken=false;save();go('home');toast('Sicherung eingespielt.')}});
 const FORM={
 ex(f){const n=f.n.value.trim();if(!n)return toast('Bitte einen Namen eingeben.');const old=S.exercises.find(e=>e.day===wt&&norm(e.name)===norm(n));if(old)delete old.hidden;else S.exercises.push({id:uid(),name:n,day:wt});re()},
-set(f,b){const w=f.w.value.trim()?num(f.w.value):0,r=num(f.r.value);if(isNaN(w))return toast('Das Gewicht ist keine gültige Zahl.');if(!Number.isInteger(r)||r<1)return toast('Bitte Wiederholungen eingeben.');let s=S.workouts.find(x=>x.date===cur&&x.type===wt);if(!s)S.workouts.push(s={id:uid(),date:cur,type:wt,sets:[]});s.sets.push({id:uid(),e:b.id,w,r});re()},
+set(f,b){const w=f.w.value.trim()?num(f.w.value):0,r=num(f.r.value);if(isNaN(w))return toast('Das Gewicht ist keine gültige Zahl.');if(!Number.isInteger(r)||r<1)return toast('Bitte Wiederholungen eingeben.');let s=S.workouts.find(x=>x.date===cur&&x.type===wt);if(!s)S.workouts.push(s={id:uid(),date:cur,type:wt,sets:[]});const n=gains().length;s.sets.push({id:uid(),e:b.id,w,r});const g=gains();grew=g.length>n;const up=grew&&g.find(x=>x.e===b.id&&x.d===cur),o=g.filter(x=>x.type==='O').length;if(up)cheer(builder(o,g.length-o));grew=false;re();if(up)toast(`Steigerung! ${up.txt}. Dein Bodybuilder wächst.`)},
 amt(f,b){const g=num(f.g.value);if(!(g>0))return toast('Bitte die Menge in Gramm eingeben.');const x=mday(cur),l=x.food||(x.food=[]),e=l.find(y=>y.id===b.id);if(e)e.g=g;else l.push({id:uid(),c:b.c,g});q='';save();go('essen');toast('Eingetragen.')},
 food(f,b){const name=f.elements.namedItem('name').value.trim(),n={};if(!name)return toast('Bitte einen Namen eingeben.');for(const x of NUT){const s=f.elements.namedItem(x[0]).value.trim();if(!s)continue;const v=num(s);if(isNaN(v))return toast(`${x[1]}: keine gültige Zahl.`);n[x[0]]=v}if(n.ENERCC===undefined)return toast('Bitte mindestens die Kalorien eingeben.');let o=own(b.id);if(o)Object.assign(o,{name,n});else S.foods.push(o={id:'e'+uid(),name,n});save();go('essen/menge/'+o.id)},
 page(f,b){const p=num(f.p.value),k=S.books.find(x=>x.id===b.id);if(!Number.isInteger(p))return toast('Bitte eine Seitenzahl eingeben.');if(k.pages&&p>k.pages)return toast(`Das Buch hat nur ${k.pages} Seiten.`);k.log[cur]=p;re()},
