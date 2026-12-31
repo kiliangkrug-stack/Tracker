@@ -60,6 +60,95 @@ function search(q){q=norm(q.trim()).replace(/brokk?oli|brocoli/g,'broccoli');if(
  return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1])};
  const a=run(q),b=SYN[q]?run(SYN[q]):[];return[...new Map([...b.slice(0,15),...a].map(f=>[f.c,f])).values()].slice(0,40)}
 
+/* ---------- Einheiten: erste passende Zeile gilt. Muster auf den Namen in norm()-Schreibweise, übliche Gewichte ohne Schale und Kern ---------- */
+const UNITS=`^apfel\\b|Stück 150
+^birne\\b|Stück 150
+^banane\\b(?!.*getrocknet)|Stück 120
+^orange\\b|Stück 150
+^(mandarine|clementine)\\b|Stück 60
+^kiwi\\b|Stück 75
+^(pfirsich|nektarine)\\b(?!.*getrocknet)|Stück 120
+^aprikose.*getrocknet|Stück 8
+^aprikose\\b|Stück 40
+^(pflaume|zwetsch\\w*)\\b.*getrocknet|Stück 8
+^(pflaume|zwetsch\\w*)\\b|Stück 30
+^mango\\b(?!.*getrocknet)|Stück 300
+^avocado\\b|Stück 160
+^zitrone\\b|Stück 60
+^grapefruit\\b|Stück 200
+^erdbeere\\b(?!.*getrocknet)|Schale 150;Stück 12
+^(heidelbeere|himbeere|brombeere|johannisbeere)\\b(?!.*getrocknet)|Schale 125;Esslöffel 15
+^weintraube|Handvoll 100
+^dattel\\b|Stück 8
+^feige\\b.*getrocknet|Stück 15
+^feige\\b|Stück 50
+^ananas\\b(?!.*getrocknet)|Scheibe 80
+^wassermelone\\b|Scheibe 200
+^(cocktail|kirsch)tomate|Stück 15
+^tomate\\b(?!.*getrocknet)|Stück 75
+^gemuesepaprika\\b|Stück 150
+^karotte\\b|Stück 60
+^(salat)?gurke\\b|Stück 400;Scheibe 5
+^(speise|kuechen|gemuese)?zwiebel\\b(?!.*(getrocknet|geroestet))|Stück 80
+^knoblauch\\b(?!.*getrocknet)|Zehe 3
+^kartoffeln? (un)?geschaelt|^kartoffeln? mit schale|^kartoffeln? \\(als pell|Stück 80
+^batate|Stück 200
+^zucchini\\b|Stück 200
+^champignon\\b(?!.*getrocknet)|Stück 20
+^radieschen\\b|Stück 10
+^kohlrabi\\b|Stück 200
+^huehnerei eigelb(?!.*(pulver|getrocknet))|Stück 19
+^huehnerei eiklar(?!.*(pulver|getrocknet))|Stück 34
+^huehnerei\\b(?!.*(pulver|getrocknet))|Stück 55
+^\\w*knaecke\\w*|Scheibe 10
+^\\w*toast(brot)?\\b|Scheibe 25
+^[\\w-]*brot\\b|Scheibe 50
+^[\\w-]*broetchen\\b|Stück 60
+^\\w*croissant|Stück 60
+^\\w*brezel\\b|Stück 85
+^mozzarella\\b|Kugel 125
+^(emmentaler|gouda|edamer|butterkaese|tilsiter|leerdammer|bergkaese|appenzeller|gruyere|greyerzer|maasdamer|cheddar)\\b|Scheibe 25
+^feta\\b|Stück 50
+^speisequark|Becher 250;Esslöffel 30
+^skyr|Becher 200;Esslöffel 30
+^koerniger frischkaese|Becher 200;Esslöffel 30
+^\\w*joghurt\\b|Becher 150;Schale 200;Esslöffel 20
+^(h-)?(voll|butter)?milch (fettarm|entrahmt|frisch|3,5)|^buttermilch\\b|^kefir\\b|Glas 250;Tasse 150
+^(kaffee|tee|espresso)\\b.*getraenk|^\\w*tee \\(getraenk|Tasse 150;Glas 250
+^\\w+(drink|saft|nektar|limonade|schorle)\\b|^(cola|mineralwasser|trinkwasser)\\w*\\b|Glas 250;Tasse 150
+^bier\\b|^\\w+bier\\b|Flasche 500;Glas 330
+^[\\w/]+oel\\b|Esslöffel 10;Teelöffel 4
+^(butter|margarine)\\b|Teelöffel 5;Esslöffel 12
+^(\\w*honig|\\w*konfituere|\\w*marmelade)\\b|Teelöffel 10;Esslöffel 20
+^(zucker|rohrzucker)\\b|Teelöffel 5;Esslöffel 12
+^(\\w*nuss|mandel)mus\\b|^erdnussbutter|^nuss-?nougat|Teelöffel 10;Esslöffel 20
+^walnuss\\b(?!.*gemahlen)|Handvoll 30;Stück 5
+^paranuss\\b(?!.*gemahlen)|Stück 4;Handvoll 30
+^(mandel suess|haselnuss|cashewkern|erdnuss|pistazie|macadamia\\w*|pekannuss|pinienkern)\\b(?!.*(creme|krokant))|Handvoll 30;Esslöffel 10
+^(sonnenblumenkern|kuerbiskern|leinsamen|chia-samen|sesam)\\b|Esslöffel 10
+^weizen keim|Esslöffel 8
+^hafer flocken$|Esslöffel 10;Schale 60
+^(reis|quinoa|hirse|bulgur|couscous)\\b.*gekocht$|Portion 180;Esslöffel 25
+^[\\w-]*teigwaren\\b.*gekocht$|Portion 200
+^(linse|kichererbse|kidneybohne|erbse)\\b.*(gekocht|abgetropft)$|Portion 150;Esslöffel 25
+^haehnchen brustfilet|^haehnchenbrustfilet gebraten$|^pute brust|Stück 150
+^(lachs|makrele|forelle|dorsch/kabeljau|koehler/seelachs|thunfisch|alaska-pollack)\\b(?!.*(konserve|geraeuchert|rogen))|Filet 125
+^rind.*steak|Stück 150
+^wiener wuerstchen|Stück 50
+^bratwurst\\b(?!-)|Stück 125
+^salami\\b|Scheibe 8
+^frikadelle|Stück 100
+^tofu\\b|Block 200
+^\\w*schokolade\\b(?!.*(getraenk|gefuellt mit alk))|Stück 5;Tafel 100`.split('\n').map(l=>{const i=l.lastIndexOf('|');return[new RegExp(l.slice(0,i)),l.slice(i+1).split(';').map(x=>{const[n,g]=x.split(' ');return{n,g:+g}})]});
+const PLU={Scheibe:'Scheiben',Glas:'Gläser',Tasse:'Tassen',Schale:'Schalen',Zehe:'Zehen',Kugel:'Kugeln',Flasche:'Flaschen',Filet:'Filets',Tafel:'Tafeln',Portion:'Portionen',Block:'Blöcke'};
+const GR={n:'Gramm',g:1};
+const uq=(n,q)=>nf(q,2)+' '+(q>1&&PLU[n]||n);
+function ownUnit(c){const u=isObj(S.settings.units)?S.settings.units[c]:null;return isObj(u)&&typeof u.n==='string'&&u.g>0?{n:u.n,g:+u.g}:null}
+// Gerichte und Zubereitungen, bei denen ein Stück- oder Scheibengewicht nicht stimmt
+const DISH=/kuchen|torte|knoedel|sauce|suppe|salat|paniert|ueberbacken|blaetterteig|fuellung|hacksteak|krokant|dressing|puree|mus\b.*roh|auflauf|risotto|helene|rohmasse|bolognese|burger|gemuese (roh|ged|gek)|kochschinken|remoulade|spargel|brot mit butter|^kaesebrot|^zedernbrot|brezel mit|nektar.*konserve|hackfleisch|konzentrat/;
+function rule(k){const u=UNITS.find(u=>u[0].test(k));if(!u)return[];if(DISH.test(k)&&!/teigwaren|schokolade|nuss-?mus|^\w*nussmus|^mandelmus/.test(k))return[];return/konserve/.test(k)&&['Stück','Filet','Scheibe','Zehe'].includes(u[1][0].n)?[]:u[1]}
+function units(c){const o=ownUnit(c),k=norm(FMAP[c]?.[1]||''),l=k?rule(k):[];return[...(o?[o]:[]),...l.filter(u=>u.n!==o?.n),GR]}
+
 /* ---------- Abgeleitete Werte ---------- */
 const slept=s=>s&&s.bed&&s.wake?(hmin(s.wake)-hmin(s.bed)+1440)%1440||null:null;
 const water=d=>sum(day(d).water||[]);
@@ -135,23 +224,23 @@ const SUG=`T410072|Lachs, gegrillt|125|1 Filet|t
 T107172|Makrele, gegrillt|125|1 Filet|t
 T420172|Forelle, gegrillt|125|1 Filet|t
 T105172|Sardinen, gegrillt|100|1 kleine Portion|t
-T204172|Kabeljau, gegrillt|150|1 Filet|t
-T207172|Seelachs, gegrillt|150|1 Filet|t
+T204172|Kabeljau, gegrillt|125|1 Filet|t
+T207172|Seelachs, gegrillt|125|1 Filet|t
 T121172|Thunfisch, gegrillt|125|1 Steak|t
 T753132|Garnelen, gekocht|100|1 kleine Portion|t
 T792132|Miesmuscheln, gekocht|100|1 kleine Portion|t
 V416172|Hähnchenbrustfilet, gegrillt|150|1 Filet|t
 V486172|Putenbrust, gegrillt|150|1 Schnitzel|t
 U216172|Rinderfiletsteak, gegrillt|150|1 Steak|t
-E111132|Eier, gekocht|120|2 Stück|e
+E111132|Eier, gekocht|110|2 Stück|e
 M713100|Magerquark|250|1 Becher|e
 M710100|Skyr|200|1 Schale|e
 M711100|Körniger Frischkäse, mager|200|1 Becher|e
 M141300|Naturjoghurt|200|1 Schale|e
 M130200|Kefir, fettarm|250|1 Glas|e
 M111200|Milch, 1,5 % Fett|250|1 Glas|e
-M304600|Emmentaler|40|2 Scheiben|e
-M402400|Gouda, 30 % Fett i. Tr.|40|2 Scheiben|e
+M304600|Emmentaler|50|2 Scheiben|e
+M402400|Gouda, 30 % Fett i. Tr.|50|2 Scheiben|e
 M012200|Feta|50|1 Stück|e
 H861000|Tofu|150|1 Portion|v
 H730132|Linsen, gekocht|200|1 Teller|v
@@ -164,9 +253,9 @@ C351032|Vollkornreis, gekocht|180|1 Portion|v
 C118032|Quinoa, gekocht|180|1 Portion|v
 C334032|Hirse, gekocht|180|1 Portion|v
 E500032|Vollkornnudeln, gekocht|200|1 Teller|v
-K120134|Kartoffeln, gekocht|250|3 Stück|v
+K120134|Kartoffeln, gekocht|240|3 Stück|v
 K420132|Süßkartoffel, gekocht|200|1 Portion|v
-C114000|Weizenkeime|15|2 Esslöffel|v
+C114000|Weizenkeime|16|2 Esslöffel|v
 F503100|Banane|120|1 Stück|v
 F110100|Apfel|150|1 Stück|v
 F603100|Orange|150|1 Stück|v
@@ -177,8 +266,8 @@ F304100|Heidelbeeren|125|1 Schale|v
 F302100|Himbeeren|125|1 Schale|v
 F516100|Mango|150|1/2 Stück|v
 F502100|Avocado|80|1/2 Stück|v
-F201400|Getrocknete Aprikosen|30|4 Stück|v
-F504400|Datteln|30|4 Stück|v
+F201400|Getrocknete Aprikosen|32|4 Stück|v
+F504400|Datteln|32|4 Stück|v
 G312132|Brokkoli, gekocht|200|1 Portion|v
 G210132|Spinat, gekocht|150|1 Portion|v
 G322132|Grünkohl, gekocht|150|1 Portion|v
@@ -200,8 +289,8 @@ H170100|Cashewkerne|30|1 Handvoll|v
 H110600|Erdnüsse, geröstet|30|1 Handvoll|v
 H430100|Sonnenblumenkerne|20|2 Esslöffel|v
 H310100|Kürbiskerne|20|2 Esslöffel|v
-H410400|Leinsamen, geschrotet|15|2 Esslöffel|v
-H480100|Chia-Samen|15|1 Esslöffel|v
+H410400|Leinsamen, geschrotet|20|2 Esslöffel|v
+H480100|Chia-Samen|10|1 Esslöffel|v
 H420100|Sesam|10|1 Esslöffel|v
 C660000|Haferdrink|250|1 Glas|v
 H841100|Sojadrink|250|1 Glas|v`.split('\n').map(l=>{const[c,n,g,p,d]=l.split('|');return{c,n,g:+g,p,d}});
@@ -306,7 +395,7 @@ essen(){if(FOODS===null)return head('Ernährung')+'<p class="mut">Lebensmittel w
  ${V._sug(tot)}
  <details class="card" style="padding:4px 16px"><summary>Tagesziele anpassen</summary>${GOALS.map(g=>`<label><span>${g.n} (g)</span><input inputmode="decimal" autocomplete="off" data-c="goal" data-k="${g.k}" value="${nf(goal(g)).replace(/\./g,'')}"></label>`).join('')}<p class="mut">Voreingestellt sind die EU-Referenzwerte für einen durchschnittlichen Erwachsenen (2.000 kcal). Dein Bedarf kann anders sein. Das Wasserziel ist 3 Liter.</p></details>
  <div class="card" id="rec" ${typing()?'hidden':''}>${typing()?'':V._res()}</div>
- <h2>Gegessen</h2><div class="card">${f.map(e=>`<div class="li"><button class="li" style="border:0" data-a="edit" data-id="${e.id}"><span class="g">${esc(fname(e.c))}<br><span class="mut">${nf(e.g)} g</span></span><span class="num">${fval(e.c,'ENERCC')===null?'– ':nf(fval(e.c,'ENERCC')*e.g/100,0)} kcal</span></button><button class="x" data-a="fdel" data-id="${e.id}" aria-label="${esc(fname(e.c))} löschen">✕</button></div>`).join('')||'<span class="mut">Noch nichts eingetragen.</span>'}</div>
+ <h2>Gegessen</h2><div class="card">${f.map(e=>`<div class="li"><button class="li" style="border:0" data-a="edit" data-id="${e.id}"><span class="g">${esc(fname(e.c))}<br><span class="mut">${e.u&&e.q>0?esc(uq(e.u,e.q))+' · ':''}${nf(e.g)} g</span></span><span class="num">${fval(e.c,'ENERCC')===null?'– ':nf(fval(e.c,'ENERCC')*e.g/100,0)} kcal</span></button><button class="x" data-a="fdel" data-id="${e.id}" aria-label="${esc(fname(e.c))} löschen">✕</button></div>`).join('')||'<span class="mut">Noch nichts eingetragen.</span>'}</div>
  <h2>Alle Nährstoffe</h2><div class="card">${GROUPS.map(g=>`<details><summary>${g[0]}</summary>${g[1].map(n=>{const r=tot(n[0]),g=refOf(n[0]);return`<div class="li"><span class="g">${n[1]}${g?`<br><span class="mut">${n[0]===MAXREF?'höchstens':'Tagesbedarf'} ${auto(g)} ${n[2]}</span>`:''}</span><span class="num ${r.v===null?'mut':''}" style="text-align:right">${r.v===null?'keine Daten':auto(r.v)+' '+n[2]+(r.inc?'*':'')}${g&&r.v!==null?`<br><span class="mut">${Math.round(r.v/g*100)} %</span>`:''}</span></div>`}).join('')}</details>`).join('')}<p class="mut">* Unvollständig: Für mindestens ein Lebensmittel fehlt dieser Wert.</p><p class="mut">Der Tagesbedarf ist ein Richtwert für Erwachsene und kann je nach Alter, Geschlecht und Training abweichen. EPA und DHA: zusammen 250 mg. Für Aminosäuren, Carotinoide und Polyphenole gibt es hier keinen Richtwert.</p></div>`+stat('n.ENERCC')},
 _res(){const li=(c,n,o)=>`<button class="li" data-a="pick" data-c="${esc(c)}"><span class="g">${esc(n)}${o?' <span class="mut">(eigenes)</span>':''}</span><span class="mut num">${fval(c,'ENERCC')===null?'–':nf(fval(c,'ENERCC'),0)} kcal/100 g</span></button>`;
  const nw='<button class="wide" data-a="newfood">Eigenes Lebensmittel anlegen</button>';
@@ -332,7 +421,14 @@ _watch(tot){const x=need(tot);wseg=PAGES.map(g=>g.c?segs(g,tot):null);
 _center(p){const l=wseg[p],T=(y,t,z,o='')=>`<text x="150" y="${y}" font-size="${z}" fill="#eef2ff" ${o}>${esc(t)}</text>`,mut='style="fill:var(--mut)"';if(wsel?.p===p){const e=l[wsel.i],n=e.n.replace(/ \(.*/,''),k=e.n==='Omega-3 (EPA + DHA)'?'EPA + DHA':n;
   return T(133,k,k.length>12?10.5:13,'font-weight="600"')+T(156,e.r===null?'–':Math.round(e.r*100)+' %',21,'font-weight="700"')+T(172,e.r===null?'keine Daten':auto(e.v)+(e.inc?'*':'')+' '+e.u,11)+T(186,(e.max?'max. ':'von ')+auto(e.g)+' '+e.u,11,mut)}
  const y=l.filter(e=>!e.max),d=y.filter(e=>e.r!==null&&e.r>=1).length;return T(151,`${d} von ${y.length}`,20,'font-weight="700"')+T(168,'erreicht',12,mut)},
-_amount(){const c=decodeURIComponent(route[2]),e=(day(cur).food||[]).find(x=>x.id===route[3]);return head('Menge','essen')+`<form class="card" data-f="amt" data-c="${esc(c)}" data-id="${esc(route[3]||'')}"><h3>${esc(fname(c))}</h3><p class="mut">${dlabel(cur)}</p><label><span>Menge in Gramm</span><input name="g" inputmode="decimal" autocomplete="off" value="${e?nf(e.g).replace(/\./g,''):/^\d{1,3}$/.test(route[4]||'')?route[4]:''}"></label><button class="p wide">${e?'Ändern':'Eintragen'}</button></form>
+_amount(){const c=decodeURIComponent(route[2]),e=(day(cur).food||[]).find(x=>x.id===route[3]),us=units(c),o=ownUnit(c);let l=us,n=us[0].n,v=us[0]===GR?'':1;
+ if(e){if(e.u&&e.q>0){l=us.some(x=>x.n===e.u)?us.map(x=>x.n===e.u?{n:x.n,g:e.g/e.q}:x):[{n:e.u,g:e.g/e.q},...us];n=e.u;v=e.q}else{n='Gramm';v=e.g}}
+ else if(/^\d{1,3}$/.test(route[4]||'')){const g=+route[4],h=us.filter(x=>x!==GR&&g/x.g<=6&&Number.isInteger(g/x.g*(g/x.g<2?2:1))).sort((a,b)=>b.g-a.g)[0];n=h?h.n:'Gramm';v=h?g/h.g:g}
+ return head('Menge','essen')+`<form class="card" data-f="amt" data-c="${esc(c)}" data-id="${esc(route[3]||'')}"><h3>${esc(fname(c))}</h3><p class="mut">${dlabel(cur)}</p>
+ <div class="row"><button type="button" class="f0" data-a="step" data-n="-1" aria-label="Weniger" style="width:52px;font-size:22px">−</button><input name="g" inputmode="decimal" autocomplete="off" aria-label="Menge" style="text-align:center;font-size:22px" value="${v===''?'':nf(v,2).replace(/\./g,'')}"><button type="button" class="f0" data-a="step" data-n="1" aria-label="Mehr" style="width:52px;font-size:22px">+</button></div>
+ <label><span>Einheit</span><select name="u" data-c="unit">${l.map(x=>`<option value="${esc(x.n)}" data-g="${x.g}" ${x.n===n?'selected':''}>${esc(x.n)}${x.n==='Gramm'?'':` (ca. ${nf(x.g)} g)`}</option>`).join('')}</select></label>
+ <p id="amt" class="num" aria-live="polite" style="font-weight:600"></p><button class="p wide">${e?'Ändern':'Eintragen'}</button></form>
+ <details class="card" style="padding:4px 16px"><summary>${us.length>1?'Gewicht anpassen':'Stück oder Portion festlegen'}</summary><form data-f="unit" data-c="${esc(c)}"><div class="row"><label><span>Einheit</span><input name="n" maxlength="20" autocomplete="off" value="${esc((o||(us[0]===GR?{n:'Stück'}:us[0])).n)}"></label><label><span>wiegt (g)</span><input name="w" inputmode="decimal" autocomplete="off" value="${o?nf(o.g).replace(/\./g,''):us[0]===GR?'':nf(us[0].g)}"></label></div><button class="wide">Merken</button></form>${o?`<button class="wide" data-a="unitdel" data-c="${esc(c)}">Zurücksetzen</button>`:''}<p class="mut">Gilt ab jetzt für dieses Lebensmittel. Bereits Eingetragenes bleibt unverändert.</p></details>
  <div class="card"><h3>Pro 100 g</h3>${[KCAL,...GROUPS[0][1].slice(0,4)].map(n=>`<div class="li"><span class="g">${n[1]}</span><span class="num">${fval(c,n[0])===null?'keine Daten':auto(fval(c,n[0]))+' '+n[2]}</span></div>`).join('')}</div>${own(c)?`<button class="wide" data-a="ownedit" data-c="${esc(c)}">Nährwerte bearbeiten</button><button class="wide" data-a="owndel" data-c="${esc(c)}">Aus der Suche entfernen</button>`:''}`},
 _newfood(){const o=own(route[2]),i=n=>`<label><span>${n[1]} (${n[2]})</span><input name="${n[0]}" inputmode="decimal" autocomplete="off" value="${o&&o.n[n[0]]!=null?nf(o.n[n[0]],4).replace(/\./g,''):''}"></label>`;
  return head(o?'Bearbeiten':'Eigenes Lebensmittel','essen')+`<form data-f="food" data-id="${esc(o?.id||'')}"><div class="card"><label><span>Name</span><input name="name" maxlength="80" autocomplete="off" value="${esc(o?.name||q)}"></label><p class="mut">Alle Werte pro 100 g, wie auf der Packung. Was du nicht weißt, lässt du leer.</p>${[KCAL,...GROUPS[0][1].slice(0,4)].map(i).join('')}</div><div class="card">${[['Wasser',[GROUPS[0][1][4]]],...GROUPS.slice(1)].map(g=>`<details><summary>${g[0]}</summary>${g[1].map(i).join('')}</details>`).join('')}</div><button class="p wide">Speichern</button></form>`},
@@ -369,7 +465,9 @@ mehr(){const alone=navigator.standalone||matchMedia('(display-mode: standalone)'
 };
 function range(p,d){if(p==='tag')return[d,d];if(p==='woche'){const a=monday(d);return[a,add(a,6)]}const y=+d.slice(0,4),m=+d.slice(5,7);return p==='monat'?[d.slice(0,8)+'01',iso(new Date(y,m,0,12))]:[y+'-01-01',y+'-12-31']}
 function plabel(p,d){const[a,b]=range(p,d);return p==='tag'?df(d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}):p==='woche'?`KW ${kw(a)} · ${df(a,{day:'numeric',month:'short'})} – ${df(b,{day:'numeric',month:'short'})}`:p==='monat'?df(a,{month:'long',year:'numeric'}):a.slice(0,4)}
-function render(keep){const y=scrollY,open=[...app.querySelectorAll('details')].map(d=>d.open);app.innerHTML=V[route[0]]();if(keep){app.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);scrollTo(0,y)}else scrollTo(0,0);const w=$('#wsw');if(w)w.scrollLeft=wp*w.clientWidth}
+function amt(){const f=app.querySelector('form[data-f=amt]');if(!f)return null;const o=f.u.selectedOptions[0],q=num(f.g.value),g=Math.round(q*o.dataset.g*10)/10,k=fval(f.dataset.c,'ENERCC');return{f,q,n:o.value,g,k}}
+function showAmt(){const a=amt();if(a)$('#amt').textContent=a.g>0?`= ${nf(a.g)} g${a.k===null?'':` · ${nf(a.k*a.g/100,0)} kcal`}`:' '}
+function render(keep){const y=scrollY,open=[...app.querySelectorAll('details')].map(d=>d.open);app.innerHTML=V[route[0]]();if(keep){app.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);scrollTo(0,y)}else scrollTo(0,0);const w=$('#wsw');if(w)w.scrollLeft=wp*w.clientWidth;showAmt()}
 function wshow(){$('#wt').textContent=PAGES[wp].t;app.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i===wp))}
 app.addEventListener('scroll',e=>{const t=e.target;if(t.id!=='wsw'||!t.clientWidth)return;const n=Math.round(t.scrollLeft/t.clientWidth);if(n!==wp&&PAGES[n]){wp=n;wshow()}},true);
 const go=r=>{location.hash===('#'+r)?sync():location.hash=r};
@@ -395,6 +493,8 @@ sugadd:b=>go(`essen/menge/${b.c}//${b.g}`),
 sugmore:()=>{const l=[...app.querySelectorAll('[data-a=sugadd]')].map(x=>x.dataset.c);if(l.length)l.forEach(c=>skip.add(c));else skip.clear();render(true)},
 sugno:b=>{S.settings.nosug=[...new Set([...nosug(),b.c])];re();toast('Wird nicht mehr vorgeschlagen.')},
 sugyes:b=>{S.settings.nosug=nosug().filter(c=>c!==b.c);re()},
+step:b=>{const a=amt(),d=a.n==='Gramm'?10:1,q=isNaN(a.q)?0:a.q,v=Math.max(d===1?.5:0,+b.n<0&&d===1&&q<=1?.5:q+d*b.n);a.f.g.value=nf(v,2).replace(/\./g,'');showAmt()},
+unitdel:b=>{delete S.settings.units[b.c];re()},
 wgo:b=>{const w=$('#wsw'),n=(wp+ +b.n+PAGES.length)%PAGES.length;w.scrollTo({left:n*w.clientWidth,behavior:'smooth'})},
 seg:b=>{const p=+b.p,i=+b.i,o=wsel?.p;wsel=wsel?.p===p&&wsel.i===i?null:{p,i};for(const k of new Set([o,p]))if(k)$('#wc'+k).innerHTML=V._center(k)},
 pt:b=>{const p=chartPts[b.i];$('#read').textContent=p.l+': '+(p.v===null?'kein Eintrag':metrics().get(A.m).f(p.v))},
@@ -414,11 +514,12 @@ ics:()=>give('tablette.ics','text/calendar',ics(),false),
 backup:async()=>{const old=S.settings.backup;S.settings.backup=today();if(await give(`mein-jahr-${today()}.json`,'application/json',JSON.stringify(S),true)){save();toast('Sicherung erstellt.')}else S.settings.backup=old;render(true)}
 };
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](b.dataset)});
-app.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;const t=typing(),a=$('#res'),b=$('#rec');a.hidden=!t;b.hidden=t;a.innerHTML=t?V._res():'';b.innerHTML=t?'':V._res()}});
+app.addEventListener('input',e=>{showAmt();if(e.target.id==='q'){q=e.target.value;const t=typing(),a=$('#res'),b=$('#rec');a.hidden=!t;b.hidden=t;a.innerHTML=t?V._res():'';b.innerHTML=t?'':V._res()}});
 app.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!c)return;
  if(c==='remind'){if(t.value){S.settings.remind=t.value;save()}}
  else if(c==='bed'||c==='wake'){const x=mday(cur),s=x.sleep||(x.sleep={});if(t.value)s[c]=t.value;else delete s[c];save();$('#dur').innerHTML=V._dur(s)}
  else if(c==='goal'){const v=num(t.value);if(!(v>0)){t.value=nf(goal(GOALS.find(g=>g.k===t.dataset.k))).replace(/\./g,'');return toast('Bitte eine Zahl über 0 eingeben.')}(S.settings.goals||(S.settings.goals={}))[t.dataset.k]=v;re()}
+ else if(c==='unit')showAmt();
  else if(c==='diet'){S.settings.diet=t.value;skip.clear();re()}
  else if(c==='metric'){A.m=t.value;render(true)}
  else if(c==='money'){const v=num(t.value,true);if(!t.value.trim())delete S.money[t.dataset.k];else if(isNaN(v))return toast('Bitte einen Betrag eingeben, z. B. 1.250,50');else S.money[t.dataset.k]=v;save();if(S.money[t.dataset.k]!==undefined)t.value=v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});$('#moneysum').textContent=sum(Object.entries(S.money).filter(([k])=>k.startsWith(moneyY+'-')).map(x=>x[1])).toLocaleString('de-DE',{style:'currency',currency:'EUR'})}
@@ -426,7 +527,8 @@ app.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!c)ret
 const FORM={
 ex(f){const n=f.n.value.trim();if(!n)return toast('Bitte einen Namen eingeben.');const old=S.exercises.find(e=>e.day===wt&&norm(e.name)===norm(n));if(old)delete old.hidden;else S.exercises.push({id:uid(),name:n,day:wt});re()},
 set(f,b){const w=f.w.value.trim()?num(f.w.value):0,r=num(f.r.value);if(isNaN(w))return toast('Das Gewicht ist keine gültige Zahl.');if(!Number.isInteger(r)||r<1)return toast('Bitte Wiederholungen eingeben.');let s=S.workouts.find(x=>x.date===cur&&x.type===wt);if(!s)S.workouts.push(s={id:uid(),date:cur,type:wt,sets:[]});const n=gains().length;s.sets.push({id:uid(),e:b.id,w,r});const g=gains();grew=g.length>n;const up=grew&&g.find(x=>x.e===b.id&&x.d===cur),o=g.filter(x=>x.type==='O').length;if(up)cheer(builder(o,g.length-o));grew=false;re();if(up)toast(`Steigerung! ${up.txt}. Dein Bodybuilder wächst.`)},
-amt(f,b){const g=num(f.g.value);if(!(g>0))return toast('Bitte die Menge in Gramm eingeben.');const x=mday(cur),l=x.food||(x.food=[]),e=l.find(y=>y.id===b.id);if(e)e.g=g;else l.push({id:uid(),c:b.c,g});q='';save();go('essen');toast('Eingetragen.')},
+amt(f,b){const a=amt();if(!(a.g>0))return toast('Bitte eine Menge eingeben.');if(a.g>5000)return toast(`Das wären ${nf(a.g,0)} g. Stimmt die Einheit?`);const x=mday(cur),l=x.food||(x.food=[]);let e=l.find(y=>y.id===b.id);if(!e)l.push(e={id:uid(),c:b.c});e.g=a.g;if(a.n==='Gramm'){delete e.u;delete e.q}else{e.u=a.n;e.q=a.q}q='';save();go('essen');toast('Eingetragen.')},
+unit(f,b){const n=f.n.value.trim(),g=num(f.w.value);if(!n||norm(n)==='gramm')return toast('Bitte eine Einheit nennen, z. B. Stück.');if(!(g>0&&g<=5000))return toast('Bitte das Gewicht in Gramm eingeben.');if(!isObj(S.settings.units))S.settings.units={};S.settings.units[b.c]={n,g};re();toast(`Gemerkt: 1 ${n} = ${nf(g)} g`)},
 food(f,b){const name=f.elements.namedItem('name').value.trim(),n={};if(!name)return toast('Bitte einen Namen eingeben.');for(const x of NUT){const s=f.elements.namedItem(x[0]).value.trim();if(!s)continue;const v=num(s);if(isNaN(v))return toast(`${x[1]}: keine gültige Zahl.`);n[x[0]]=v}if(n.ENERCC===undefined)return toast('Bitte mindestens die Kalorien eingeben.');let o=own(b.id);if(o)Object.assign(o,{name,n});else S.foods.push(o={id:'e'+uid(),name,n});save();go('essen/menge/'+o.id)},
 page(f,b){const p=num(f.p.value),k=S.books.find(x=>x.id===b.id);if(!Number.isInteger(p))return toast('Bitte eine Seitenzahl eingeben.');if(k.pages&&p>k.pages)return toast(`Das Buch hat nur ${k.pages} Seiten.`);k.log[cur]=p;re()},
 book(f){const t=f.t.value.trim(),n=f.n.value.trim()?num(f.n.value):0,s=f.s.value.trim()?num(f.s.value):0;if(!t)return toast('Bitte einen Titel eingeben.');if(!Number.isInteger(n)||!Number.isInteger(s)||(n&&s>n))return toast('Bitte die Seitenzahlen prüfen.');S.books.push({id:uid(),title:t,pages:n,start:s,log:{}});re()}
