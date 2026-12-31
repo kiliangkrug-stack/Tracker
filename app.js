@@ -44,11 +44,11 @@ const mday=d=>S.days[d]||(S.days[d]={});
 /* ---------- Lebensmittel ---------- */
 let FOODS=null,FMAP={},CI={};
 const norm=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
-async function loadFoods(){try{const j=await(await fetch('foods.json')).json();j.codes.forEach((c,i)=>CI[c]=i+2);j.foods.forEach(f=>FMAP[f[0]]=f);FOODS=j.foods.map(f=>({c:f[0],name:f[1],k:norm(f[1])}))}catch{FOODS=false}
+async function loadFoods(){try{const j=await(await fetch('foods.json')).json();j.codes.forEach((c,i)=>CI[c]=i+2);j.foods.forEach(f=>FMAP[f[0]]=f);FOODS=j.foods.map(f=>{const n=nice(f[1]);return{c:f[0],name:n,o:f[1],k:norm(n)}})}catch{FOODS=false}
  render(true)}
 const own=c=>S.foods.find(f=>f.id===c);
 const ename=e=>e.items?e.name:fname(e.c);
-const fname=c=>own(c)?.name||FMAP[c]?.[1]||'Unbekanntes Lebensmittel';
+const fname=c=>own(c)?.name||(FMAP[c]?nice(FMAP[c][1]):'')||'Unbekanntes Lebensmittel';
 function fval(c,code){const o=own(c);if(o)return o.n[code]??null;const r=FMAP[c],i=CI[code];if(!r||i===undefined)return null;const v=r[i];return v===null?null:v*(NM[code][3]||1)}
 /* Gerichte: Vorlage in S.dishes. Eingetragen wird eine Kopie der Zutaten, damit spätere Änderungen alte Tage nicht verändern. */
 const flat=l=>l.flatMap(e=>Array.isArray(e.items)?e.items:[e]);
@@ -58,15 +58,127 @@ const scale=(items,k)=>items.map(i=>({c:i.c,g:Math.round(i.g*k*100)/100}));
 const grams=l=>sum(l.map(i=>i.g));
 const kcalOf=l=>{const r=nutri(l,'ENERCC');return r.v===null?'–':nf(r.v,0)+(r.inc?'*':'')};
 function nutri(entries,code){entries=flat(entries);let v=0,known=0;for(const e of entries){const x=fval(e.c,code);if(x!==null){v+=x*e.g/100;known++}}return{v:known?v:null,inc:known<entries.length}}
-const SYN={haferflocken:'hafer flocken',ei:'huehnerei',eier:'huehnerei',huhn:'haehnchen',pommes:'pommes frites',kuhmilch:'milch pasteurisiert',nudeln:'teigwaren',pasta:'teigwaren',spaghetti:'teigwaren',hafermilch:'haferdrink',sojamilch:'sojadrink',mandelmilch:'mandeldrink'};
-function search(q){q=norm(q.trim()).replace(/brokk?oli|brocoli/g,'broccoli');if(q.length<2)return[];
- const run=q=>{const t=q.split(/[\s,]+/).filter(Boolean),out=[];
- for(const f of [...S.foods.filter(f=>!f.hidden).map(f=>({c:f.id,name:f.name,k:norm(f.name),own:1})),...(FOODS||[])]){
-  if(!t.every(x=>f.k.includes(x)))continue;const w=f.k.split(/[^a-z0-9]+/),main=f.k.split(/ (?:mit|aus|in|im|auf|und)\b|\(/)[0];let s=f.k.length+(f.own?-200:0);if(!t.some(x=>/[a-z]/.test(x)&&main.includes(x)))s+=100;
-  for(const x of t)s-=w[0]===x?120:w.includes(x)?70:w[0].startsWith(x)?50:w.some(y=>y.startsWith(x)||y.endsWith(x))?25:0;
-  if(/ roh\b/.test(f.k))s-=6;if(t[0]==='milch'&&/^(voll)?milch .*pasteurisiert/.test(f.k))s-=250;out.push([s,f])}
- return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1])};
- const a=run(q),b=SYN[q]?run(SYN[q]):[];return[...new Map([...b.slice(0,15),...a].map(f=>[f.c,f])).values()].slice(0,40)}
+/* ---------- Suche ----------
+   PINS: Alltagswörter | Einträge, die zuerst erscheinen sollen (genaue Namen aus der Datenbank, getrennt durch ;). */
+const PINS=`nudeln,nudel,pasta,spaghetti,spagetti,penne,makkaroni,fusilli,farfalle,tagliatelle,rigatoni,bandnudeln,hartweizennudeln|Teigwaren eifrei, gekocht;Teigwaren eifrei, roh;Vollkornteigwaren eifrei, gekocht;Vollkornteigwaren eifrei, roh;Eierteigwaren gekocht;Eierteigwaren roh
+vollkornnudeln,vollkornspaghetti,vollkornpasta|Vollkornteigwaren eifrei, gekocht;Vollkornteigwaren eifrei, roh
+eiernudeln|Eierteigwaren gekocht;Eierteigwaren roh
+ramen,instantnudeln,mienudeln,asianudeln|Eierteigwaren gekocht;Reisnudeln gekocht;Glasnudeln aus Mungbohnenstärke, gekocht
+reis,basmatireis,basmati,jasminreis,langkornreis,weisser reis|Reis poliert, gekocht;Reis poliert, roh;Reis parboiled, poliert, gekocht;Reis unpoliert, gekocht
+vollkornreis,naturreis|Reis unpoliert, gekocht;Reis unpoliert, roh
+kartoffeln,kartoffel,salzkartoffeln,pellkartoffeln|Kartoffel geschält, gekocht;Kartoffeln mit Schale gekocht;Kartoffel geschält, roh;Pommes frites
+haehnchen,haehnchenbrust,huehnchen,huehnchenbrust,haehnchenbrustfilet,huhn,huehnerbrust,chicken|Hähnchen Brustfilet, gebraten ohne Fett (Pfanne);Hähnchen Brustfilet, gegrillt;Hähnchen Brustfilet, gekocht;Hähnchen Brustfilet, roh
+pute,putenbrust,truthahn,putenschnitzel,putenfleisch|Pute Brust, ohne Haut, gebraten ohne Fett (Pfanne);Pute Brust, ohne Haut, gegrillt;Pute Brust, ohne Haut, roh;Putenbrust, Kochpökelware, geräuchert
+hackfleisch,hack,gehacktes,faschiertes,gemischtes hackfleisch|Rind/Schwein, Hackfleisch gemischt, gebraten ohne Fett (Pfanne);Rind/Schwein, Hackfleisch gemischt, roh;Rind Hackfleisch, gebraten ohne Fett (Pfanne);Rind Hackfleisch, roh;Schwein Hackfleisch, roh
+rinderhack,rinderhackfleisch,tatar|Rind Hackfleisch, gebraten ohne Fett (Pfanne);Rind Hackfleisch, gegrillt;Rind Hackfleisch, roh
+rindfleisch,steak,rindersteak,rumpsteak,rind|Rind Steak (Rücken) gegrillt;Rind Steak (Rücken) roh;Rind Filetsteak gegrillt;Rind Filetsteak roh;Rindfleisch gekocht
+schweinefleisch,schwein,schweinefilet|Schwein Filet/Lende, gegrillt;Schwein Filet/Lende, roh;Schwein Schnitzel (Nuss) roh;Schwein Hackfleisch, roh
+schnitzel|Wiener Schnitzel gebraten;Schwein Schnitzel (Nuss) roh;Veganes Schnitzel
+speck,bacon|Schwein Frühstücksspeck, Rohpökelware, geräuchert;Schwein Bauchspeck, Rohpökelware, geräuchert
+wuerstchen,wiener|Wiener Würstchen;Bratwurst gebraten
+wurst,aufschnitt|Lyoner/Lyoner Wurst;Salami;Leberwurst einfach;Mettwurst;Wiener Würstchen;Bratwurst gebraten
+garnelen,garnele,shrimps,krabben,scampi|Garnele/Granat/Krabbe, gekocht;Garnele/Granat/Krabbe, roh
+fisch|Lachs gegrillt;Alaska-Pollack/Alaska-Seelachs, gegrillt;Thunfisch gegrillt;Hering roh;Fischstäbchen (mit Alaska-Seelachs) gebraten
+thunfisch|Thunfisch im eigenen Saft, Konserve, abgetropft;Thunfisch in Öl, Konserve, abgetropft;Thunfisch gegrillt;Thunfisch roh
+ei,eier|Hühnerei gekocht;Hühnerei roh;Rührei gebraten;Spiegelei gebraten
+quark,magerquark|Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr.
+joghurt,naturjoghurt,jogurt|Joghurt mild, mind. 3,5 % Fett
+kaese|Gouda 48 % Fett i. Tr.;Emmentaler mind. 45 % Fett i. Tr.;Edamer mind. 45 % Fett i. Tr.;Mozzarella mind. 45 % Fett i. Tr.;Camembert mind. 45 % Fett i. Tr.;Feta mind. 45 % Fett i. Tr.;Parmesan mind. 30 % Fett i. Tr.
+frischkaese,philadelphia|Frischkäsezubereitung Natur, mind. 60 % Fett i. Tr.;Körniger Frischkäse < 10 % Fett i. Tr.
+huettenkaese,cottage cheese,cottage|Körniger Frischkäse < 10 % Fett i. Tr.;Körniger Frischkäse mind. 20 % Fett i. Tr.
+schafskaese,hirtenkaese|Feta mind. 45 % Fett i. Tr.
+margarine|Rapsölmargarine Vollfett, angereichert mit Vitaminen
+sahne,schlagsahne|Schlagsahne mind. 30 % Fett
+schmand|Sauerrahm/Schmand, mind. 20 % Fett
+brot|Vollkornbrot;Roggenmischbrot;Weizenmischbrot;Weizenbrot/Weißbrot;Roggenvollkornbrot;Eiweißbrot/Proteinbrot
+toast,toastbrot|Weizentoastbrot/Buttertoastbrot;Weizenvollkorntoastbrot
+broetchen,semmel,semmeln,schrippe,weckle,wecken|Weizenbrötchen;Vollkornbrötchen;Roggenbrötchen;Weizenmischbrötchen
+brezel,breze,brezn,laugenbrezel|Laugengebäck mit Hagelsalz;Laugenbrezel mit Butter
+wrap,wraps,tortilla|Weizentortilla
+muesli|Müslimischung mit Trockenfrüchten, ungesüßt;Müslimischung mit Trockenfrüchten, gesüßt;Müslimischung mit Schokolade, gesüßt
+porridge,haferbrei|Hafer Flocken, gekocht;Hafer Flocken
+apfel,aepfel|Apfel roh
+bananen|Banane roh
+orangen|Orange roh
+birne,birnen|Birne roh
+erdbeeren|Erdbeere roh
+himbeeren|Himbeere roh
+blaubeeren,blaubeere,heidelbeeren|Heidelbeere roh
+kirschen,kirsche|Süßkirsche roh;Sauerkirsche roh
+trauben,weintrauben|Weintraube roh
+pflaumen,zwetschgen|Pflaume roh
+pfirsiche|Pfirsich roh
+mandarinen,clementinen|Mandarine roh
+kiwis|Kiwi roh
+datteln|Dattel getrocknet;Dattel roh
+rosinen,rosine|Rosine/Sultanine (Weinbeere getrocknet)
+paprika,paprikaschote|Gemüsepaprika rot, roh;Gemüsepaprika gelb, roh;Gemüsepaprika grün, roh
+tomaten,cocktailtomaten,cherrytomaten|Tomate roh
+gurken,salatgurke|Gurke roh;Gurke gesäuert (Gewürzgurke) abgetropft
+gewuerzgurke,essiggurke,cornichons|Gurke gesäuert (Gewürzgurke) abgetropft
+moehren,karotten,karotte,mohrrueben,moehre|Karotte/Möhre, roh;Karotte/Möhre, gekocht
+zwiebel,zwiebeln|Speisezwiebel roh;Zwiebeln gebraten
+schinken,kochschinken|Schwein Kochschinken, Kochpökelware;Schwarzwälder Schinken, Rohpökelware, geräuchert
+salat,gruener salat|Kopfsalat roh;Eisbergsalat roh;Feldsalat/Rapunzel, roh;Rucola roh
+mais|Zuckermais Konserve, abgetropft;Zuckermais gekocht
+erbsen|Erbse grün, gekocht;Erbse grün, roh
+bohnen|Bohne grün, gekocht;Kidneybohne reif, gekocht;Bohnen weiß, in Tomatensoße, Konserve
+kidneybohnen|Kidneybohne reif, gekocht;Kidneybohne reif, Konserve, abgetropft
+linsen|Linse reif, gekocht;Linse rot, reif, gekocht
+kichererbsen|Kichererbse reif, gekocht
+champignons,pilze|Champignon roh;Champignon gebraten ohne Fett (Pfanne)
+walnuesse|Walnuss
+mandeln|Mandel süß
+haselnuesse|Haselnuss
+erdnuesse|Erdnuss geröstet
+cashews,cashew,cashewkerne|Cashewkern;Cashewkern geröstet mit Fett, gesalzen
+nuesse,nuss,nussmischung|Walnuss;Mandel süß;Haselnuss;Cashewkern;Erdnuss geröstet;Studentenfutter
+nutella,nussnougatcreme,schokoaufstrich|Nuss-Nougat-Creme
+marmelade,konfituere|Konfitüre extra
+zucker|Zucker weiß (Raffinadezucker/Weißzucker)
+schokolade,schoko|Vollmilchschokolade;Bitterschokolade;Schokolade weiß
+chips,kartoffelchips|Kartoffelchips/Stapelchips, diverse Sorten;Tortillachips (Nachos)
+gummibaerchen,haribo,weingummi|Fruchtgummi (Gummibonbon)
+eis,eiscreme|Vanilleeis;Speiseeis Vanille, in Waffeltüte;Speiseeis Frucht, in Waffeltüte
+tee|Schwarztee (Getränk);Grüntee (Getränk);Kräutertee (Getränk);Früchtetee (Getränk)
+cola,coca cola,pepsi|Colagetränk koffeinhaltig;Colagetränk koffeinhaltig, mit Süßungsmitteln
+cola zero,cola light,coke zero|Colagetränk koffeinhaltig, mit Süßungsmitteln
+fanta|Orangenlimonade
+sprite,limo,limonade|Zitronenlimonade;Orangenlimonade;Limonade mit Süßungsmitteln
+apfelschorle|Fruchtsaftschorle Apfel
+wasser,sprudel,mineralwasser|Trinkwasser;Natürliches Mineralwasser
+bier|Pilsner Bier;Pilsner Bier, alkoholfrei;Weizenbier kristallklar
+wein|Rotwein trocken;Weißwein trocken
+oel|Olivenöl;Rapsöl/Rüböl;Sonnenblumenöl
+bolognese,bolognesesauce|Bologneser Sauce mit Rinderhackfleisch;Eierteigwaren mit Bologneser Sauce
+tomatensosse,tomatensauce|Tomatensauce aus frischen Tomaten;Tomatensauce italienische Art
+pfannkuchen,pancakes,pancake,eierkuchen|Pfannkuchen/Eierkuchen, ungesüßt, mit Milch 1,5 % Fett, gebraten;Pfannkuchen/Eierkuchen, ungesüßt, mit Milch 3,5 % Fett, gebraten
+mehl,weizenmehl|Weizen Mehl, Type 405;Dinkel Mehl, Type 630;Weizen Vollkornmehl
+pizza|Pizza Margherita (mit Tomatensauce, Mozzarella);Pizza Salame (mit Tomatensauce, Mozzarella, Salami, Oliven, Peperoni);Pizza quattro formaggi (mit Käse)
+mayo,mayonnaise|Mayonnaise (Fertigprodukt)
+hafermilch|Haferdrink ungesüßt
+sojamilch|Sojadrink ungesüßt
+mandelmilch|Mandeldrink ungesüßt
+oliven|Oliven grün, gesäuert, abgetropft;Oliven geschwärzt, in Salzlake, abgetropft
+lauch,porree|Porree/Lauch, roh;Porree/Lauch, gedünstet
+leberkaese,fleischkaese|Leberkäse`.split('\n').flatMap(l=>{const[k,v]=l.split('|');return k.split(',').map(x=>[x,v.split(';')])});
+// Alltagswort → Wort in der Datenbank, wenn weiter gesucht wird
+const SYN={ei:'huehnerei',eier:'huehnerei',trocken:'roh',ungekocht:'roh',huhn:'haehnchen',huehnchen:'haehnchen',haehnchenbrust:'haehnchen brust',putenbrust:'pute brust',pasta:'nudeln',spaghetti:'nudeln',teigwaren:'nudeln',basmatireis:'reis',naturreis:'vollkornreis',huettenkaese:'koerniger',moehren:'moehre',hafermilch:'haferdrink',sojamilch:'sojadrink',mandelmilch:'mandeldrink',reismilch:'reisdrink',marmelade:'konfituere',sosse:'sauce',schorle:'saftschorle',blaubeeren:'heidelbeere',blaubeere:'heidelbeere'};
+// Lesbarere Namen für die Anzeige; die Zuordnung der Einheiten nutzt weiter den Originalnamen
+const nice=n=>n.replace(/^Eier-Frischteigwaren/,'Frische Eiernudeln').replace(/^Vollkorn-Eier-Frischteigwaren/,'Frische Vollkorn-Eiernudeln').replace(/^Frischteigwaren eifrei/,'Frische Nudeln ohne Ei').replace(/^((?:Dinkel)?(?:Vollkorn|vollkorn)?)eierteigwaren/i,(m,a)=>a?a+'-Eiernudeln':'Eiernudeln').replace(/^((?:Dinkel)?(?:Vollkorn|vollkorn)?)teigwaren eifrei/i,(m,a)=>(a?a+'nudeln':'Nudeln')+' ohne Ei').replace(/teigwaren/g,'nudeln').replace(/Teigwaren/g,'Nudeln').replace(/^Hafer Flocken/,'Haferflocken').replace(/^((?!Frische)\S*nudeln(?: ohne Ei)?(?:, glutenfrei| glutenfrei)?),? roh$/i,'$1, trocken (roh)').replace(/^Reis unpoliert/,'Vollkornreis').replace(/^Reis poliert/,'Weißer Reis').replace(/Broccoli/g,'Brokkoli').replace(/broccoli/g,'brokkoli');
+let PIN=null;
+function search(q){q=norm(q.trim()).replace(/bro[ck]+oli/g,'brokkoli').replace(/spagett?i/g,'spaghetti').replace(/yoghurt|jogurt|yogurt/g,'joghurt').replace(/\s+/g,' ');if(q.length<2)return[];
+ if(!PIN&&FOODS){const m=new Map(FOODS.map(f=>[f.o,f]));PIN=PINS.map(([k,v])=>[k,v.map(n=>m.get(n)).filter(Boolean)])}
+ const T=q.split(/[\s,]+/).filter(Boolean),forms=x=>{const l=[x];if(SYN[x])l.push(SYN[x]);if(x.length>4){const u=x.replace(/nuesse$/,'nuss').replace(/^aepfel$/,'apfel');if(u!==x)l.push(u);const st=x.replace(/(en|n|e|s)$/,'');if(st.length>3)l.push(st)}return l},FT=T.map(forms);
+ const hit=(k,l)=>l.some(x=>x.split(' ').every(y=>k.includes(y)));
+ const pins=[];for(const lvl of[0,1])for(const[k,v]of PIN||[]){if(lvl===0?k===q:q.length>2&&k!==q&&k.startsWith(q))pins.push(...v)}
+ if(!pins.length&&T.length>1)for(const[k,v]of PIN||[]){const i=T.indexOf(k);if(i>=0)pins.push(...v.filter(f=>FT.every((l,j)=>j===i||hit(f.k,l))))}
+ const out=[];for(const f of[...S.foods.filter(f=>!f.hidden).map(f=>({c:f.id,name:f.name,k:norm(f.name),own:1})),...(FOODS||[])]){
+  if(!FT.every(l=>hit(f.k,l)))continue;const w=f.k.split(/[^a-z0-9]+/),main=f.k.split(/ (?:mit|aus|in|im|auf|und)\b|\(/)[0];let s=f.k.length+(f.own?-500:0),inMain=false;
+  for(const l of FT){let best=0;l.forEach((x,i)=>{x=x.split(' ')[0];if(!f.k.includes(x))return;if(/[a-z]/.test(x)&&main.includes(x))inMain=true;best=Math.max(best,(w[0]===x?120:w.includes(x)?70:w[0].startsWith(x)?50:w.some(y=>y.startsWith(x)||y.endsWith(x))?25:1)-(i&&!SYN[l[0]]?8:0))});s-=best}
+  if(!inMain)s+=100;if(/ roh\b/.test(f.k))s-=6;if(T[0]==='milch'&&/^(voll)?milch .*pasteurisiert/.test(f.k))s-=250;out.push([s,f])}
+ out.sort((a,b)=>a[0]-b[0]);const r=out.map(x=>x[1]);
+ return[...new Map([...r.filter(f=>f.own),...pins.slice(0,12),...r].map(f=>[f.c,f])).values()].slice(0,40)}
 
 /* ---------- Einheiten: erste passende Zeile gilt. Muster auf den Namen in norm()-Schreibweise, übliche Gewichte ohne Schale und Kern ---------- */
 const UNITS=`^apfel\\b|Stück 150
@@ -410,7 +522,7 @@ essen(){if(FOODS===null)return head('Ernährung')+'<p class="mut">Lebensmittel w
 _res(){const li=(c,n,o)=>`<button class="li" data-a="pick" data-c="${esc(c)}"><span class="g">${esc(n)}${o?' <span class="mut">(eigenes)</span>':''}</span><span class="mut num">${fval(c,'ENERCC')===null?'–':nf(fval(c,'ENERCC'),0)} kcal/100 g</span></button>`;
  const nw='<button class="wide" data-a="newfood">Eigenes Lebensmittel anlegen</button>',dl=l=>l.map(d=>`<button class="li" data-a="dishpick" data-id="${d.id}"><span class="g">${esc(d.name)} <span class="mut">(Gericht)</span></span><span class="mut num">${kcalOf(scale(d.items,1/d.portions))} kcal/Portion</span></button>`).join('');
  if(q.trim().length<2){const rec=[...new Set(Object.keys(S.days).sort().reverse().slice(0,30).flatMap(d=>[...(S.days[d].food||[])].reverse().map(e=>e.c)))].filter(c=>(FMAP[c]||own(c))&&!own(c)?.hidden).slice(0,6);return`<h3>Meine Gerichte</h3>${dl(dishes())||'<div class="mut">Stell dir einmal zusammen, was du oft isst, und trag es danach auf einmal ein.</div>'}<button class="wide" data-a="dishnew" style="margin-bottom:18px">${draft()&&!draft().id?'Angefangenes Gericht fortsetzen':'Neues Gericht'}</button>`+(rec.length?'<h3>Zuletzt gegessen</h3>'+rec.map(c=>li(c,fname(c),own(c))).join(''):'<div class="mut">Gib mindestens zwei Buchstaben ein.</div>')+nw}
- const r=search(q),t=norm(q.trim()).split(/[\s,]+/),ds=dishes().filter(d=>t.every(x=>norm(d.name).includes(x)));return dl(ds)+(r.length?r.map(f=>li(f.c,f.name,f.own)).join(''):ds.length?'':'<div class="mut">Nichts gefunden.</div>')+nw},
+ const r=search(q),t=norm(q.trim()).split(/[\s,]+/),ds=dishes().filter(d=>t.every(x=>norm(d.name).includes(x)));return dl(ds)+(r.length?r.map(f=>li(f.c,f.name,f.own)).join(''):ds.length?'':'<div class="mut">Nichts gefunden. Versuch ein einfacheres Wort oder leg es mit den Werten von der Packung selbst an.</div>')+nw},
 _sug(tot){if(!FOODS||cur!==today())return'';const{out,miss}=suggest(tot),no=nosug(),any=(day(cur).food||[]).length,dt=S.settings.diet||'a';
  return`<div class="card" id="sug"><h3>Als Nächstes für dich</h3><div class="mut" style="margin-bottom:10px">${!any?'Heute ist noch alles offen. Damit kommst du am weitesten:':out.length?'Dir fehlt noch am meisten: '+esc(miss.slice(0,3).map(m=>m.n).join(', ')):skip.size?'Keine weiteren Vorschläge.':'Stark! Mit einem einzelnen Lebensmittel lässt sich heute kaum noch etwas verbessern.'}</div>
  ${out.map(f=>`<div class="li"><button class="li" style="border:0" data-a="sugadd" data-c="${f.c}" data-g="${f.g}"><span class="g"><b>${esc(f.n)}</b> <span class="mut" style="white-space:nowrap">${f.p} · ${f.g} g</span><br><span class="mut">${f.hit.map(h=>`<span style="white-space:nowrap"><span class="ok">${h.pc>100?'über 100':'+'+h.pc} %</span> ${esc(h.n)}</span>`).join(' · ')}</span></span></button><button class="x" data-a="sugno" data-c="${f.c}" aria-label="${esc(f.n)} nicht mehr vorschlagen">✕</button></div>`).join('')}
@@ -438,7 +550,7 @@ _dish(){const d=draft()||{name:'',portions:1,items:[]},ea=(day(cur).food||[]).fi
  ${ea.length?`<div class="card" style="margin-top:12px"><h3>Aus deinen Einträgen übernehmen</h3><div class="mut">${dlabel(cur)}</div>${ea.map(e=>`<button class="li" data-a="ingtake" data-id="${e.id}"><span class="g">${esc(fname(e.c))} <span class="mut">${nf(e.g)} g</span></span><span class="ok">${d.items.some(i=>i.from===e.id)?'✓ übernommen':'+ dazu'}</span></button>`).join('')}</div>`:''}
  <button class="p wide" data-a="dishsave">Gericht speichern</button><button class="wide" data-a="dishdrop">${d.id?'Änderungen verwerfen':'Verwerfen'}</button>`},
 _dsum(d){return d.items.length?`Pro Portion: ${nf(grams(d.items)/(d.portions||1),0)} g · ${kcalOf(scale(d.items,1/(d.portions||1)))} kcal`:''},
-_dres(){const r=search(dq);return(r.length?r.map(f=>`<button class="li" data-a="ingpick" data-c="${esc(f.c)}"><span class="g">${esc(f.name)}</span><span class="mut num">${fval(f.c,'ENERCC')===null?'–':nf(fval(f.c,'ENERCC'),0)} kcal/100 g</span></button>`).join(''):'<div class="mut">Nichts gefunden.</div>')+'<button class="wide" data-a="ingnew">Eigenes Lebensmittel anlegen</button>'},
+_dres(){const r=search(dq);return(r.length?r.map(f=>`<button class="li" data-a="ingpick" data-c="${esc(f.c)}"><span class="g">${esc(f.name)}</span><span class="mut num">${fval(f.c,'ENERCC')===null?'–':nf(fval(f.c,'ENERCC'),0)} kcal/100 g</span></button>`).join(''):'<div class="mut">Nichts gefunden. Versuch ein einfacheres Wort oder leg es mit den Werten von der Packung selbst an.</div>')+'<button class="wide" data-a="ingnew">Eigenes Lebensmittel anlegen</button>'},
 _base(){const e=(day(cur).food||[]).find(x=>x.id===route[3]&&x.items),d=dish(route[2]);return e?{name:e.name,items:scale(e.items,1/e.q),q:e.q,e,d}:d?{name:d.name,items:scale(d.items,1/d.portions),q:1,d}:null},
 _portion(){const b=V._base();if(!b)return head('Gericht','essen')+'<div class="card mut">Dieses Gericht gibt es nicht mehr.</div>';
  return head('Gericht','essen')+`<form class="card" data-f="portion"><h3>${esc(b.name)}</h3><p class="mut">${dlabel(cur)}</p><div class="row"><button type="button" class="f0" data-a="pstep" data-n="-1" aria-label="Weniger" style="width:52px;font-size:22px">−</button><input name="q" inputmode="decimal" autocomplete="off" aria-label="Portionen" style="text-align:center;font-size:22px" value="${nf(b.q,2)}"><button type="button" class="f0" data-a="pstep" data-n="1" aria-label="Mehr" style="width:52px;font-size:22px">+</button></div><p class="mut" style="text-align:center">Portionen</p><p id="pamt" class="num" aria-live="polite" style="font-weight:600"></p><button class="p wide">${b.e?'Ändern':'Eintragen'}</button></form>
