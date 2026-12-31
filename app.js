@@ -109,9 +109,23 @@ const GOALS=[
 {k:'f',c:'FAT',n:'Fett',d:70,col:'#62dc62',a:180,x:110,y:180,ic:'<path fill="currentColor" d="M-6-13c5 7 8 11 8 16a8 8 0 0 1-16 0c0-5 3-9 8-16zM10-14c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8zM10 2c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/>'}];
 const goal=g=>{const v=S.settings.goals?.[g.k];return typeof v==='number'&&v>0?v:g.d};
 const typing=()=>q.trim().length>=2;
+const polar=(a,R)=>{const t=a*Math.PI/180;return(150+R*Math.sin(t)).toFixed(1)+' '+(150-R*Math.cos(t)).toFixed(1)};
+const arc=(a,b)=>`M${polar(a,99)}A99 99 0 ${b-a>180?1:0} 1 ${polar(b,99)}`;
 function need(tot){const o=GOALS.map(g=>{const t=tot(g.c),v=t.v||0;return{...g,inc:t.inc,r:v/goal(g),t:nf(v,0),gt:nf(goal(g),0)+' g'}}),w=water(cur);
  o.push({n:'Wasser',col:'#6cc4ea',a:90,x:190,y:180,ic:'<path d="M-10-14h20l-3 28H-7zM-9-4c4-3 6 2 9 0s5-2 9 0"/>',r:w/3000,t:nf(w/1000,2),gt:'3 l'});
  return o.map(e=>({...e,ic:e.ic.replace('currentColor',e.col),pc:Math.round(e.r*100)}))}
+
+/* ---------- Tagesbedarf: [Kürzel, Menge in der Einheit aus NUT] ----------
+   Vitamine und Mineralstoffe: Verordnung (EU) Nr. 1169/2011, Anhang XIII. Natrium: dort 6 g Salz = 2.400 mg (Obergrenze).
+   Ballaststoffe, Cholin, EPA+DHA: EFSA. Omega-6: EFSA, 4 % der Energie bei 2.000 kcal. */
+const REF={FIBT:['Ballast',25],VITA:['A',800],THIA:['B1',1.1],RIBF:['B2',1.4],NIAEQ:['B3',16],PANTAC:['B5',6],VITB6:['B6',1.4],BIOT:['B7',50],FOL:['B9',200],VITB12:['B12',2.5],VITC:['C',80],VITD:['D',5],VITE:['E',12],VITK:['K',75],
+CA:['Ca',800],MG:['Mg',375],K:['K',2000],P:['P',700],CLD:['Cl',800],NA:['Na',2400],FE:['Fe',14],ZN:['Zn',10],ID:['I',150],SE:['Se',55],CU:['Cu',1],MN:['Mn',2],CR:['Cr',40],MO:['Mo',50],FD:['F',3500],FAPUN6:['Ω-6',9],CHOLIN:['Cholin',400]};
+const MAXREF='NA';
+const refOf=c=>GOALS.some(g=>g.c===c)?goal(GOALS.find(g=>g.c===c)):REF[c]?.[1];
+const PAGES=[{t:'Makros und Wasser'},{t:'Mineralstoffe',col:'#f3a552',c:['CA','MG','K','P','CLD','NA']},{t:'Spurenelemente',col:'#bda2f7',c:['FE','ZN','ID','SE','CU','MN','CR','MO','FD']},{t:'Vitamine',col:'#a5dc5a',c:['VITA','THIA','RIBF','NIAEQ','PANTAC','VITB6','BIOT','FOL','VITB12','VITC','VITD','VITE','VITK']},{t:'Weitere',col:'#5cd6c8',c:['FIBT','EPADHA','FAPUN6','CHOLIN']}];
+let wp=0,wsel=null,wseg=[];
+function segs(pg,tot){return pg.c.map(c=>{let t,n,u,sh,g;if(c==='EPADHA'){const a=tot('F20:5CN3'),b=tot('F22:6CN3');t={v:a.v===null&&b.v===null?null:((a.v||0)+(b.v||0))*1000,inc:a.inc||b.inc};n='Omega-3 (EPA + DHA)';u='mg';sh='Ω-3';g=250}else{t=tot(c);n=NM[c][1];u=NM[c][2];[sh,g]=REF[c]}
+ return{n,u,sh,g,v:t.v,inc:t.inc,max:c===MAXREF,r:t.v===null?null:t.v/g}})}
 
 /* ---------- Ansichten ---------- */
 let route=['home'],cur=today(),seen=today(),wt=null,A={m:'gym.n',p:'woche',d:today(),mode:'sum'},wk=today(),q='',moneyY=new Date().getFullYear();
@@ -170,20 +184,26 @@ essen(){if(FOODS===null)return head('Ernährung')+'<p class="mut">Lebensmittel w
  <details class="card" style="padding:4px 16px"><summary>Tagesziele anpassen</summary>${GOALS.map(g=>`<label><span>${g.n} (g)</span><input inputmode="decimal" autocomplete="off" data-c="goal" data-k="${g.k}" value="${nf(goal(g)).replace(/\./g,'')}"></label>`).join('')}<p class="mut">Voreingestellt sind die EU-Referenzwerte für einen durchschnittlichen Erwachsenen (2.000 kcal). Dein Bedarf kann anders sein. Das Wasserziel ist 3 Liter.</p></details>
  <div class="card" id="rec" ${typing()?'hidden':''}>${typing()?'':V._res()}</div>
  <h2>Gegessen</h2><div class="card">${f.map(e=>`<div class="li"><button class="li" style="border:0" data-a="edit" data-id="${e.id}"><span class="g">${esc(fname(e.c))}<br><span class="mut">${nf(e.g)} g</span></span><span class="num">${fval(e.c,'ENERCC')===null?'– ':nf(fval(e.c,'ENERCC')*e.g/100,0)} kcal</span></button><button class="x" data-a="fdel" data-id="${e.id}" aria-label="${esc(fname(e.c))} löschen">✕</button></div>`).join('')||'<span class="mut">Noch nichts eingetragen.</span>'}</div>
- <h2>Alle Nährstoffe</h2><div class="card">${GROUPS.map(g=>`<details><summary>${g[0]}</summary>${g[1].map(n=>{const r=tot(n[0]);return`<div class="li"><span class="g">${n[1]}</span><span class="num ${r.v===null?'mut':''}">${r.v===null?'keine Daten':auto(r.v)+' '+n[2]+(r.inc?'*':'')}</span></div>`}).join('')}</details>`).join('')}<p class="mut">* Unvollständig: Für mindestens ein Lebensmittel fehlt dieser Wert.</p></div>`+stat('n.ENERCC')},
+ <h2>Alle Nährstoffe</h2><div class="card">${GROUPS.map(g=>`<details><summary>${g[0]}</summary>${g[1].map(n=>{const r=tot(n[0]),g=refOf(n[0]);return`<div class="li"><span class="g">${n[1]}${g?`<br><span class="mut">${n[0]===MAXREF?'höchstens':'Tagesbedarf'} ${auto(g)} ${n[2]}</span>`:''}</span><span class="num ${r.v===null?'mut':''}" style="text-align:right">${r.v===null?'keine Daten':auto(r.v)+' '+n[2]+(r.inc?'*':'')}${g&&r.v!==null?`<br><span class="mut">${Math.round(r.v/g*100)} %</span>`:''}</span></div>`}).join('')}</details>`).join('')}<p class="mut">* Unvollständig: Für mindestens ein Lebensmittel fehlt dieser Wert.</p><p class="mut">Der Tagesbedarf ist ein Richtwert für Erwachsene und kann je nach Alter, Geschlecht und Training abweichen. EPA und DHA: zusammen 250 mg. Für Aminosäuren, Carotinoide und Polyphenole gibt es hier keinen Richtwert.</p></div>`+stat('n.ENERCC')},
 _res(){const li=(c,n,o)=>`<button class="li" data-a="pick" data-c="${esc(c)}"><span class="g">${esc(n)}${o?' <span class="mut">(eigenes)</span>':''}</span><span class="mut num">${fval(c,'ENERCC')===null?'–':nf(fval(c,'ENERCC'),0)} kcal/100 g</span></button>`;
  const nw='<button class="wide" data-a="newfood">Eigenes Lebensmittel anlegen</button>';
  if(q.trim().length<2){const rec=[...new Set(Object.keys(S.days).sort().reverse().slice(0,30).flatMap(d=>[...(S.days[d].food||[])].reverse().map(e=>e.c)))].filter(c=>(FMAP[c]||own(c))&&!own(c)?.hidden).slice(0,6);return(rec.length?'<div class="mut">Zuletzt gegessen</div>'+rec.map(c=>li(c,fname(c),own(c))).join(''):'<div class="mut">Gib mindestens zwei Buchstaben ein.</div>')+nw}
  const r=search(q);return(r.length?r.map(f=>li(f.c,f.name,f.own)).join(''):'<div class="mut">Nichts gefunden.</div>')+nw},
-_watch(tot){const P=(a,R)=>{const t=a*Math.PI/180;return(150+R*Math.sin(t)).toFixed(1)+' '+(150-R*Math.cos(t)).toFixed(1)},arc=(a,b)=>`M${P(a,99)}A99 99 0 0 1 ${P(b,99)}`,x=need(tot);
- return`<svg class="watch" viewBox="0 0 300 300" role="img" aria-label="${x.map(e=>`${e.n}: ${e.pc} Prozent vom Tagesziel`).join(', ')}">
+_shell(inner,label){const P=polar;return`<svg class="watch" viewBox="0 0 300 300" role="img" aria-label="${esc(label)}">
  <path d="M92 0h116l12 60H80zM80 240h140l-12 60H92z" fill="#b5441f"/><path d="M104 0h92l4 40H100zM100 260h100l-4 40h-92z" fill="#cf5428"/>
  <rect x="268" y="92" width="18" height="26" rx="6" fill="#b5441f"/><rect x="272" y="136" width="18" height="28" rx="6" fill="#4a4d55"/><rect x="268" y="182" width="18" height="26" rx="6" fill="#b5441f"/>
  <circle cx="150" cy="150" r="132" fill="#25272d"/><circle cx="150" cy="150" r="131" fill="none" stroke="#50545e" stroke-width="3"/>
  ${[...Array(24)].map((_,i)=>`<path d="M${P(i*15,121)}L${P(i*15,i%6?125:128)}" stroke="#7a7f8b" stroke-width="${i%6?1.5:3}"/>`).join('')}
- <circle cx="150" cy="150" r="115" fill="#0b0b24" stroke="#000" stroke-width="2"/>
- ${x.map(e=>`<path d="${arc(e.a+5,e.a+85)}" fill="none" stroke="${e.col}" stroke-opacity=".2" stroke-width="18"/>${e.pc>0?`<path d="${arc(e.a+5,e.a+5+80*Math.min(1,Math.max(.02,e.r)))}" fill="none" stroke="${e.col}" stroke-width="18"/>`:''}<g transform="translate(${e.x} ${e.y})" fill="none" stroke="${e.col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${e.ic}</g><text x="${e.x}" y="${e.y+31}" text-anchor="middle" fill="#eef2ff" font-size="15" font-weight="600">${e.pc} %</text>`).join('')}
- <path d="M150 38V262M38 150H262" stroke="#c9cbd6" stroke-width="2"/></svg>`},
+ <circle cx="150" cy="150" r="115" fill="#0b0b24" stroke="#000" stroke-width="2"/>${inner}</svg>`},
+_ring(a,b,r,col){return`<path d="${arc(a,b)}" fill="none" stroke="${col}" stroke-opacity=".2" stroke-width="18"/>${r>0?`<path d="${arc(a,a+(b-a)*Math.min(1,Math.max(.02,r)))}" fill="none" stroke="${col}" stroke-width="18"/>`:''}`},
+_watch(tot){const x=need(tot);wseg=PAGES.map(g=>g.c?segs(g,tot):null);
+ const first=V._shell(x.map(e=>`${V._ring(e.a+5,e.a+85,e.r,e.col)}<g transform="translate(${e.x} ${e.y})" fill="none" stroke="${e.col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${e.ic}</g><text x="${e.x}" y="${e.y+31}" text-anchor="middle" fill="#eef2ff" font-size="15" font-weight="600">${e.pc} %</text>`).join('')+'<path d="M150 38V262M38 150H262" stroke="#c9cbd6" stroke-width="2"/>',x.map(e=>`${e.n}: ${e.pc} Prozent vom Tagesziel`).join(', '));
+ const rest=PAGES.slice(1).map((g,k)=>{const p=k+1,l=wseg[p],w=360/l.length;return V._shell(l.map((e,i)=>{const a=i*w,m=polar(a+w/2,l.length>4?76:70).split(' ');return`${V._ring(a+1.5,a+w-1.5,e.r,g.col)}<text x="${m[0]}" y="${+m[1]+5}" text-anchor="middle" fill="${e.r===null?'#8088ad':'#eef2ff'}" font-size="${l.length>4?14:12}" font-weight="600">${e.sh}</text>`}).join('')
+  +`<g id="wc${p}" text-anchor="middle">${V._center(p)}</g>`+l.map((e,i)=>`<path data-a="seg" data-p="${p}" data-i="${i}" d="M${polar(i*w,52)}L${polar(i*w,115)}A115 115 0 0 1 ${polar((i+1)*w,115)}L${polar((i+1)*w,52)}A52 52 0 0 0 ${polar(i*w,52)}Z" fill="transparent" style="cursor:pointer"/>`).join(''),g.t+'. '+l.map(e=>`${e.n}: ${e.r===null?'keine Daten':Math.round(e.r*100)+' Prozent'}`).join(', '))});
+ return`<div class="wnav"><button class="x" data-a="wgo" data-n="-1" aria-label="Vorige Uhr">‹</button><b id="wt" aria-live="polite">${PAGES[wp].t}</b><button class="x" data-a="wgo" data-n="1" aria-label="Nächste Uhr">›</button></div><div id="wsw">${[first,...rest].map(h=>`<div>${h}</div>`).join('')}</div><div class="dots" aria-hidden="true">${PAGES.map((_,i)=>`<i class="${i===wp?'on':''}"></i>`).join('')}</div>`},
+_center(p){const l=wseg[p],T=(y,t,z,o='')=>`<text x="150" y="${y}" font-size="${z}" fill="#eef2ff" ${o}>${esc(t)}</text>`,mut='style="fill:var(--mut)"';if(wsel?.p===p){const e=l[wsel.i],n=e.n.replace(/ \(.*/,''),k=e.n==='Omega-3 (EPA + DHA)'?'EPA + DHA':n;
+  return T(133,k,k.length>12?10.5:13,'font-weight="600"')+T(156,e.r===null?'–':Math.round(e.r*100)+' %',21,'font-weight="700"')+T(172,e.r===null?'keine Daten':auto(e.v)+(e.inc?'*':'')+' '+e.u,11)+T(186,(e.max?'max. ':'von ')+auto(e.g)+' '+e.u,11,mut)}
+ const y=l.filter(e=>!e.max),d=y.filter(e=>e.r!==null&&e.r>=1).length;return T(151,`${d} von ${y.length}`,20,'font-weight="700"')+T(168,'erreicht',12,mut)},
 _amount(){const c=decodeURIComponent(route[2]),e=(day(cur).food||[]).find(x=>x.id===route[3]);return head('Menge','essen')+`<form class="card" data-f="amt" data-c="${esc(c)}" data-id="${esc(route[3]||'')}"><h3>${esc(fname(c))}</h3><p class="mut">${dlabel(cur)}</p><label><span>Menge in Gramm</span><input name="g" inputmode="decimal" autocomplete="off" value="${e?nf(e.g).replace(/\./g,''):''}"></label><button class="p wide">${e?'Ändern':'Eintragen'}</button></form>
  <div class="card"><h3>Pro 100 g</h3>${[KCAL,...GROUPS[0][1].slice(0,4)].map(n=>`<div class="li"><span class="g">${n[1]}</span><span class="num">${fval(c,n[0])===null?'keine Daten':auto(fval(c,n[0]))+' '+n[2]}</span></div>`).join('')}</div>${own(c)?`<button class="wide" data-a="ownedit" data-c="${esc(c)}">Nährwerte bearbeiten</button><button class="wide" data-a="owndel" data-c="${esc(c)}">Aus der Suche entfernen</button>`:''}`},
 _newfood(){const o=own(route[2]),i=n=>`<label><span>${n[1]} (${n[2]})</span><input name="${n[0]}" inputmode="decimal" autocomplete="off" value="${o&&o.n[n[0]]!=null?nf(o.n[n[0]],4).replace(/\./g,''):''}"></label>`;
@@ -217,11 +237,13 @@ stat(){const M=metrics();if(!M.has(A.m))A.m='gym.n';const m=M.get(A.m),gs=[...ne
 mehr(){const alone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;return head('Einstellungen')+(alone?'':'<div class="card"><h3>Auf den Home-Bildschirm legen</h3><p>Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Trage deine Daten erst danach in der App vom Home-Bildschirm ein: Safari und die App speichern getrennt.</p></div>')
  +`<div class="card"><h3>Daten sichern</h3><p class="mut">Deine Einträge liegen nur auf diesem iPhone. Letzte Sicherung: ${S.settings.backup?df(S.settings.backup,{day:'numeric',month:'long',year:'numeric'}):'noch keine'}.</p><button class="p wide" data-a="backup" ${broken?'disabled':''}>Sicherung als Datei speichern</button><label class="wide"><span>Sicherung einspielen (ersetzt alle aktuellen Einträge)</span><input type="file" accept=".json,application/json" data-c="restore"></label></div>
  <div class="card"><h3>Erinnerung</h3><p class="mut">Die Uhrzeit stellst du bei der Tablette ein.</p><button class="wide" data-a="open" data-r="pille">Zur Tablette</button></div>
- <div class="card"><h3>Quelle der Nährwerte</h3><p class="mut">Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: <a style="color:var(--acc)" href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>. Für diese App gekürzt und umgerechnet; Spuren und Werte unter der Nachweisgrenze zählen als 0. Selen, Cholin und Polyphenole sind darin nicht enthalten.</p></div>`}
+ <div class="card"><h3>Quelle der Nährwerte</h3><p class="mut">Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. Lizenz: <a style="color:var(--acc)" href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>. Für diese App gekürzt und umgerechnet; Spuren und Werte unter der Nachweisgrenze zählen als 0. Selen, Cholin und Polyphenole sind darin nicht enthalten.</p><h3>Quelle des Tagesbedarfs</h3><p class="mut">Vitamine, Mineralstoffe und Spurenelemente: Referenzmengen der Verordnung (EU) Nr. 1169/2011, Anhang XIII. Ballaststoffe, Omega-3, Omega-6 und Cholin: Europäische Behörde für Lebensmittelsicherheit (EFSA).</p></div>`}
 };
 function range(p,d){if(p==='tag')return[d,d];if(p==='woche'){const a=monday(d);return[a,add(a,6)]}const y=+d.slice(0,4),m=+d.slice(5,7);return p==='monat'?[d.slice(0,8)+'01',iso(new Date(y,m,0,12))]:[y+'-01-01',y+'-12-31']}
 function plabel(p,d){const[a,b]=range(p,d);return p==='tag'?df(d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}):p==='woche'?`KW ${kw(a)} · ${df(a,{day:'numeric',month:'short'})} – ${df(b,{day:'numeric',month:'short'})}`:p==='monat'?df(a,{month:'long',year:'numeric'}):a.slice(0,4)}
-function render(keep){const y=scrollY,open=[...app.querySelectorAll('details')].map(d=>d.open);app.innerHTML=V[route[0]]();if(keep){app.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);scrollTo(0,y)}else scrollTo(0,0)}
+function render(keep){const y=scrollY,open=[...app.querySelectorAll('details')].map(d=>d.open);app.innerHTML=V[route[0]]();if(keep){app.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);scrollTo(0,y)}else scrollTo(0,0);const w=$('#wsw');if(w)w.scrollLeft=wp*w.clientWidth}
+function wshow(){$('#wt').textContent=PAGES[wp].t;app.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i===wp))}
+app.addEventListener('scroll',e=>{const t=e.target;if(t.id!=='wsw'||!t.clientWidth)return;const n=Math.round(t.scrollLeft/t.clientWidth);if(n!==wp&&PAGES[n]){wp=n;wshow()}},true);
 const go=r=>{location.hash===('#'+r)?sync():location.hash=r};
 function sync(){const r=(location.hash.slice(1)||'home').split('/');route=V[r[0]]&&r[0][0]!=='_'?r:['home'];render()}
 addEventListener('hashchange',sync);
@@ -235,12 +257,14 @@ function ics(){const t=S.settings.remind.replace(':',''),n=new Date(),stamp=n.to
 
 /* ---------- Aktionen ---------- */
 const ACT={
-go:b=>go(b.r),open:b=>{cur=today();wt=null;q='';moneyY=+cur.slice(0,4);go(b.r)},
+go:b=>go(b.r),open:b=>{cur=today();wp=0;wsel=null;wt=null;q='';moneyY=+cur.slice(0,4);go(b.r)},
 day:b=>{const n=add(cur,+b.n);if(n<=today()){cur=n;wt=null;render()}},
 moneyY:b=>{moneyY+=+b.n;render()},wk:b=>{wk=add(wk,7*b.n);if(wk>today())wk=today();render()},
 ap:b=>{const[s,e]=range(A.p,A.d);A.d=+b.n<0?add(s,-1):add(e,1);if(A.d>today())A.d=today();render(true)},
 per:b=>{A.p=b.p;render(true)},mode:b=>{A.mode=b.v;render(true)},drill:b=>{A.p=b.p;A.d=b.p==='monat'&&range('monat',b.d)[1]>today()?today():b.d;render()},
 stat:b=>{A.m=b.m;A.d=b.d||cur;A.p=b.m==='geld'?'jahr':'woche';go('stat')},
+wgo:b=>{const w=$('#wsw'),n=(wp+ +b.n+PAGES.length)%PAGES.length;w.scrollTo({left:n*w.clientWidth,behavior:'smooth'})},
+seg:b=>{const p=+b.p,i=+b.i,o=wsel?.p;wsel=wsel?.p===p&&wsel.i===i?null:{p,i};for(const k of new Set([o,p]))if(k)$('#wc'+k).innerHTML=V._center(k)},
 pt:b=>{const p=chartPts[b.i];$('#read').textContent=p.l+': '+(p.v===null?'kein Eintrag':metrics().get(A.m).f(p.v))},
 pill:()=>{const x=mday(cur),n=new Date();if(x.pill)delete x.pill;else x.pill=cur===today()?p2(n.getHours())+':'+p2(n.getMinutes()):'ja';re()},
 kre:()=>{const x=mday(cur);if(x.kre)delete x.kre;else x.kre=true;re()},

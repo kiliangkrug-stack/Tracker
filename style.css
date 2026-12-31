@@ -36,3 +36,7 @@ label{display:block;margin:10px 0}label>span{display:block;font-size:14px;color:
 svg.ch{width:100%;display:block;touch-action:manipulation}svg.ch text{fill:var(--mut);font-size:11px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);max-width:520px;margin:auto;background:#eef2ff;color:#0b1437;border-radius:14px;padding:12px 16px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
 .watch{display:block;width:min(100%,300px);margin:14px auto}[hidden]{display:none!important}
+#wsw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}#wsw::-webkit-scrollbar{display:none}#wsw>div{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
+.wnav{display:flex;align-items:center;margin-top:10px}.wnav b{flex:1;text-align:center;font-size:18px}.wnav .x{font-size:24px;color:var(--acc)}#wsw .watch{margin:4px auto}
+.dots{display:flex;justify-content:center;gap:8px;margin:8px 0 14px}.dots i{width:8px;height:8px;border-radius:4px;background:var(--line)}.dots i.on{background:var(--acc)}
+@media(prefers-reduced-motion:reduce){#wsw{scroll-behavior:auto}}
